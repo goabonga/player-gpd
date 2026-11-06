@@ -1,3 +1,15 @@
 # player-gpd
 
 Terminal player for audio and video, built on ctui.
+
+## Build
+
+```bash
+make
+./build/player-gpd --version
+```
+
+`make install` installs the binary under `$(PREFIX)/bin` (default
+`/usr/local`), honouring `DESTDIR`.
+
+`make help` lists the targets and the build options.
