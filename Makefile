@@ -43,8 +43,9 @@ format-check: ## Check the formatting without modifying files.
 lint: ## Analyse the sources with clang-tidy.
 	clang-tidy --quiet $(filter %.c,$(SOURCES)) -- -std=c11 -Iinclude
 
-install: all ## Install player-gpd under PREFIX, honouring DESTDIR.
+install: all ## Install player-gpd and its manual page under PREFIX, honouring DESTDIR.
 	install -Dm755 $(BUILD)/player-gpd $(DESTDIR)$(PREFIX)/bin/player-gpd
+	install -Dm644 doc/player-gpd.1 $(DESTDIR)$(PREFIX)/share/man/man1/player-gpd.1
 
 clean: ## Remove build artifacts.
 	rm -rf $(BUILD)
