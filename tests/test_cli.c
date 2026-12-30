@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 static int failures;
 
@@ -82,6 +84,59 @@ static void test_help(void)
 	CHECK(r.err[0] == '\0');
 }
 
+static void test_dump_config(void)
+{
+	const char *args[] = {"player-gpd", "--dump-config"};
+	run r = cli(2, args);
+
+	CHECK(r.status == 0);
+	CHECK(strncmp(r.out, "# player-gpd configuration", 26) == 0);
+	CHECK(strstr(r.out, "[keybindings]\nhelp = [\"F1\", \"?\"]\n") != NULL);
+	CHECK(strstr(r.out, "[theme]\n") != NULL);
+	CHECK(r.err[0] == '\0');
+}
+
+static void test_check_config(void)
+{
+	char home[] = "/tmp/player-gpd-cli-XXXXXX", folder[256], path[320];
+	const char *args[] = {"player-gpd", "--check-config"};
+
+	if (!mkdtemp(home)) {
+		CHECK(!"mkdtemp");
+		return;
+	}
+	snprintf(folder, sizeof(folder), "%s/player-gpd", home);
+	snprintf(path, sizeof(path), "%s/config.toml", folder);
+	setenv("XDG_CONFIG_HOME", home, 1);
+	run r = cli(2, args);
+	CHECK(r.status == 0);
+	CHECK(strcmp(r.out, "Configuration valid: defaults\n") == 0);
+
+	mkdir(folder, 0700);
+	FILE *f = fopen(path, "w");
+	if (f) {
+		fputs("[keybindings]\nquit = \"x\"\n", f);
+		fclose(f);
+	}
+	r = cli(2, args);
+	CHECK(r.status == 0);
+	CHECK(strstr(r.out, path) != NULL);
+
+	f = fopen(path, "w");
+	if (f) {
+		fputs("[colours]\n", f);
+		fclose(f);
+	}
+	r = cli(2, args);
+	CHECK(r.status == 1);
+	CHECK(strncmp(r.err, "player-gpd: ", 12) == 0);
+	CHECK(strstr(r.err, "unknown configuration table") != NULL);
+	unlink(path);
+	rmdir(folder);
+	rmdir(home);
+	unsetenv("XDG_CONFIG_HOME");
+}
+
 static void test_invalid_arguments(void)
 {
 	const char *unknown[] = {"player-gpd", "--unknown"};
@@ -101,6 +156,8 @@ int main(void)
 	test_version();
 	test_interface();
 	test_help();
+	test_dump_config();
+	test_check_config();
 	test_invalid_arguments();
 	if (failures) {
 		fprintf(stderr, "%d check(s) failed\n", failures);

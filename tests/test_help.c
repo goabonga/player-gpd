@@ -105,6 +105,27 @@ static void test_other_clicks_and_wheel_keep_it_open(void)
 	CHECK(help.open);
 }
 
+static void test_bound_shortcuts(void)
+{
+	player_gpd_config config;
+	player_gpd_help help;
+
+	player_gpd_config_default(&config);
+	config.bindings[PLAYER_GPD_ACT_HELP] =
+	    (player_gpd_binding){.keys = {'h'}, .count = 1, .label = "h"};
+	player_gpd_help_bind(&config);
+	player_gpd_help_open(&help);
+	CHECK(strcmp(help.view.groups[0].entries[0].keys, "h") == 0);
+	CHECK(strcmp(help.view.groups[0].entries[2].keys, "q / Ctrl+Q") == 0);
+	player_gpd_help_key(&help, KEY_F(1), LINES_, COLS_);
+	CHECK(help.open);
+	player_gpd_help_key(&help, 'h', LINES_, COLS_);
+	CHECK(!help.open);
+	player_gpd_help_bind(NULL);
+	player_gpd_help_open(&help);
+	CHECK(strcmp(help.view.groups[0].entries[0].keys, "F1 / ?") == 0);
+}
+
 static void test_closed_dialog_ignores_events(void)
 {
 	player_gpd_help help = {0};
@@ -130,6 +151,7 @@ int main(int argc, char **argv)
 	test_scrolling_keys_keep_it_open();
 	test_close_button();
 	test_other_clicks_and_wheel_keep_it_open();
+	test_bound_shortcuts();
 	test_closed_dialog_ignores_events();
 	if (failures) {
 		fprintf(stderr, "%d check(s) failed\n", failures);
