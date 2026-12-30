@@ -18,9 +18,10 @@ int player_gpd_cli(int argc, char **argv, FILE *out, FILE *err)
 	if (argc == 2 &&
 	    (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0)) {
 		fputs(usage, out);
-		fputs("\nTerminal player for audio and video, built on "
-		      "ctui.\nq or Ctrl+Q quits.\n",
-		      out);
+		fputs(
+		    "\nTerminal player for audio and video, built on ctui.\nF1 "
+		    "or ? shows the shortcuts; q or Ctrl+Q quits.\n",
+		    out);
 		return 0;
 	}
 	fputs(usage, err);
