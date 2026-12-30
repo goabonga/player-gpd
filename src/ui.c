@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright (c) 2026 Chris <goabonga@pm.me> */
 
+#include "config.h"
 #include "help.h"
 #include "player-gpd.h"
 
@@ -12,9 +13,7 @@
 #include <stdbool.h>
 #include <unistd.h>
 
-#define CTRL_Q 17
-
-static void draw(const player_gpd_help *help)
+static void draw(const player_gpd_config *config, const player_gpd_help *help)
 {
 	ctui_tab tab = {.label = "player-gpd", .enabled = true};
 	ctui_tabbar bar = {.tabs = &tab, .count = 1};
@@ -22,12 +21,14 @@ static void draw(const player_gpd_help *help)
 	const ctui_segment right[] = {
 	    {PLAYER_GPD_VERSION, CTUI_TONE_DARK, false}};
 
+	ctui_style_begin(&config->style);
 	erase();
 	if (LINES > 0)
 		ctui_tabbar_draw(0, &bar);
 	if (LINES > 1)
 		ctui_statusbar_draw(LINES - 1, left, 1, right, 1);
 	player_gpd_help_draw(help);
+	ctui_style_end();
 	refresh();
 }
 
@@ -41,12 +42,12 @@ static void mouse(player_gpd_help *help)
 				      LINES, COLS);
 }
 
-static int loop(void)
+static int loop(const player_gpd_config *config)
 {
 	player_gpd_help help = {0};
 
 	for (;;) {
-		draw(&help);
+		draw(config, &help);
 		int key = getch();
 		if (key == ERR)
 			return 1;
@@ -56,18 +57,27 @@ static int loop(void)
 			mouse(&help);
 		else if (help.open)
 			player_gpd_help_key(&help, key, LINES, COLS);
-		else if (key == KEY_F(1) || key == '?')
+		else if (player_gpd_config_action(config, key) ==
+			 PLAYER_GPD_ACT_HELP)
 			player_gpd_help_open(&help);
-		else if (key == 'q' || key == CTRL_Q)
+		else if (player_gpd_config_action(config, key) ==
+			 PLAYER_GPD_ACT_QUIT)
 			return 0;
 	}
 }
 
 int player_gpd_run(void)
 {
+	static player_gpd_config config;
+	char error[512];
+
 	if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
 		fputs("player-gpd: an interactive terminal is required\n",
 		      stderr);
+		return 1;
+	}
+	if (!player_gpd_config_load(&config, error, sizeof(error))) {
+		fprintf(stderr, "player-gpd: %s\n", error);
 		return 1;
 	}
 	setlocale(LC_ALL, "");
@@ -84,8 +94,10 @@ int player_gpd_run(void)
 		set_escdelay(25);
 		mouseinterval(0);
 		mousemask(ALL_MOUSE_EVENTS, NULL);
-		ctui_theme_init();
-		status = loop();
+		player_gpd_config_apply(&config);
+		player_gpd_help_bind(&config);
+		status = loop(&config);
+		player_gpd_help_bind(NULL);
 	}
 	endwin();
 	delscreen(screen);
