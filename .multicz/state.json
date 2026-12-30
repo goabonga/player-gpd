@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "git_head": "fbdfefb584871cd16ee4177797369df935046eb7",
+  "git_head_short": "fbdfefb",
+  "timestamp": "2026-12-30T20:02:09Z",
+  "components": {
+    "player-gpd": {
+      "version": "0.1.0",
+      "tag": "v0.1.0",
+      "tag_sha": null
+    }
+  }
+}
