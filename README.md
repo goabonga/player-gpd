@@ -6,6 +6,20 @@
 
 Terminal player for audio and video, built on ctui.
 
+## Requirements
+
+- [ctui](https://github.com/goabonga/ctui) >= 0.2.0, found with
+  `pkg-config`, and ncursesw;
+- Python 3 for the interface tests.
+
+## Usage
+
+```bash
+player-gpd
+player-gpd --help
+player-gpd --version
+```
+
 ## Build
 
 ```bash
@@ -27,6 +41,7 @@ make test
 
 The unit tests run with AddressSanitizer and UndefinedBehaviorSanitizer;
 pass `SANITIZE=` to disable them on platforms that reject them.
+The interface tests drive the program in a pseudo-terminal.
 `make test` also stages `make install` and checks the manual page.
 
 ## Code quality
