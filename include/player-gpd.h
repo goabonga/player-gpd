@@ -8,7 +8,13 @@
 
 #define PLAYER_GPD_VERSION "0.0.0"
 
-/* Handles the command line; returns the exit status. */
+/*
+ * Handles the command line. Returns the exit status of an option that ran,
+ * or -1 when the interface must start.
+ */
 int player_gpd_cli(int argc, char **argv, FILE *out, FILE *err);
+
+/* Runs the interface; returns the exit status. */
+int player_gpd_run(void);
 
 #endif /* PLAYER_GPD_H */

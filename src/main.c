@@ -7,5 +7,7 @@
 
 int main(int argc, char **argv)
 {
-	return player_gpd_cli(argc, argv, stdout, stderr);
+	int status = player_gpd_cli(argc, argv, stdout, stderr);
+
+	return status < 0 ? player_gpd_run() : status;
 }
