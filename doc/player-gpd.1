@@ -48,6 +48,14 @@ Open a file or a folder.
 .TP
 .B Space
 Pause or resume; play again a track that ended.
+.TP
+.BR Left ", " Right
+Seek 1 second back, forward.
+.TP
+.B Home
+Restart the track.
+.PP
+A click on the waveform seeks to the point under the pointer.
 .SH "OPTIONS"
 .TP
 .BR \-h ", " \-\-help
@@ -81,7 +89,7 @@ character (\fBq\fR, \fB?\fR), \fBCtrl+A\fR to
 \fBEnter\fR, \fBTab\fR, \fBSpace\fR, \fBBackspace\fR or \fBDelete\fR.
 An empty list disables an action, except \fBquit\fR; a key cannot be
 bound to two actions.
-The actions are \fBhelp\fR, \fBquit\fR, \fBopen\fR, \fBpause\fR.
+The actions are \fBhelp\fR, \fBquit\fR, \fBopen\fR, \fBpause\fR, \fBseek_back\fR, \fBseek_forward\fR, \fBrestart\fR.
 .TP
 \fB[theme]\fR
 Sets the colours (\fBforeground\fR, \fBbackground\fR, \fBbar\fR,
