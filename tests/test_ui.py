@@ -648,7 +648,8 @@ class UiTests(unittest.TestCase):
 
     def test_a_track_needs_a_sound_output(self):
         pid, master = self.spawn(args=[self.tone("tone.wav")],
-                                 SDL_AUDIODRIVER="none-such")
+                                 SDL_AUDIODRIVER="none-such",
+                                 PLAYER_GPD_ALSA_DEVICE="no-such-device")
         self.shows(master, rb"no audio output")
         self.state(master, b"stopped")
         os.write(master, b"q")

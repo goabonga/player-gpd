@@ -124,6 +124,58 @@ static void test_silent_video(void)
 	player_gpd_audio_close(a);
 }
 
+static void test_alsa_output(void)
+{
+	char error[200] = "";
+
+	/* the ALSA "null" PCM takes everything at once */
+	setenv("PLAYER_GPD_ALSA_DEVICE", "null", 1);
+	player_gpd_audio_set_backend(PLAYER_GPD_AUDIO_ALSA);
+	player_gpd_audio *a = player_gpd_audio_open(wav, error, sizeof(error));
+	CHECK(a != NULL);
+	if (!a) {
+		fprintf(stderr, "%s\n", error);
+		player_gpd_audio_set_backend(PLAYER_GPD_AUDIO_AUTO);
+		return;
+	}
+	CHECK(player_gpd_audio_paused(a));
+	check_sleep_ms(100);
+	/* paused: nothing is played */
+	CHECK_NEAR(player_gpd_audio_position(a), 0.0, 1e-9);
+	CHECK(!player_gpd_audio_finished(a));
+	player_gpd_audio_set_volume(a, 0.5f);
+	CHECK_NEAR(player_gpd_audio_volume(a), 0.5, 1e-9);
+
+	player_gpd_audio_set_paused(a, false);
+	CHECK(wait_finished(a));
+	CHECK_NEAR(player_gpd_audio_position(a), 0.5, 0.02);
+
+	CHECK(player_gpd_audio_seek(a, 0.25)); /* plays again from there */
+	CHECK(wait_finished(a));
+	CHECK_NEAR(player_gpd_audio_position(a), 0.5, 0.02);
+	player_gpd_audio_close(a);
+
+	/* a device that does not exist is an error that names ALSA */
+	setenv("PLAYER_GPD_ALSA_DEVICE", "no-such-device", 1);
+	CHECK(player_gpd_audio_open(wav, error, sizeof(error)) == NULL);
+	CHECK(strstr(error, "ALSA") != NULL);
+	unsetenv("PLAYER_GPD_ALSA_DEVICE");
+	player_gpd_audio_set_backend(PLAYER_GPD_AUDIO_AUTO);
+}
+
+static void test_backend_names(void)
+{
+	player_gpd_audio_backend b;
+
+	CHECK(player_gpd_audio_backend_parse("auto", &b) &&
+	      b == PLAYER_GPD_AUDIO_AUTO);
+	CHECK(player_gpd_audio_backend_parse("sdl", &b) &&
+	      b == PLAYER_GPD_AUDIO_SDL);
+	CHECK(player_gpd_audio_backend_parse("alsa", &b) &&
+	      b == PLAYER_GPD_AUDIO_ALSA);
+	CHECK(!player_gpd_audio_backend_parse("pulse", &b));
+}
+
 static void test_failures(void)
 {
 	char error[160] = "";
@@ -148,6 +200,8 @@ int main(void)
 	RUN(test_play_to_the_end);
 	RUN(test_seek_and_volume);
 	RUN(test_silent_video);
+	RUN(test_alsa_output);
+	RUN(test_backend_names);
 	RUN(test_failures);
 
 	remove(wav);
