@@ -10,7 +10,7 @@ CTUI_CFLAGS = $(shell $(PKG_CONFIG) --cflags "ctui >= 0.2.0")
 CTUI_LIBS = $(shell $(PKG_CONFIG) --libs "ctui >= 0.2.0")
 JSON_CFLAGS = $(shell $(PKG_CONFIG) --cflags json-c)
 JSON_LIBS = $(shell $(PKG_CONFIG) --libs json-c)
-FFMPEG_PKGS = libavformat libavcodec libavutil libswresample
+FFMPEG_PKGS = libavformat libavcodec libavutil libswresample libswscale
 FFMPEG_CFLAGS = $(shell $(PKG_CONFIG) --cflags $(FFMPEG_PKGS))
 FFMPEG_LIBS = $(shell $(PKG_CONFIG) --libs $(FFMPEG_PKGS))
 # -isystem keeps clang-tidy and the warnings out of the headers of SDL.
@@ -37,7 +37,8 @@ BUILD   := build
 
 LIB_OBJ := $(BUILD)/audio.o $(BUILD)/cli.o $(BUILD)/config.o \
 	$(BUILD)/decoder.o $(BUILD)/envelope.o $(BUILD)/help.o \
-	$(BUILD)/open.o $(BUILD)/playlist.o $(BUILD)/ui.o $(BUILD)/toml_bridge.o
+	$(BUILD)/open.o $(BUILD)/playlist.o $(BUILD)/ui.o $(BUILD)/video.o \
+	$(BUILD)/toml_bridge.o
 # What the unit tests link besides their own sources.
 TEST_DEPS := src/config.c $(BUILD)/toml_bridge.o
 
