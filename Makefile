@@ -15,13 +15,13 @@ FFMPEG_CFLAGS = $(shell $(PKG_CONFIG) --cflags $(FFMPEG_PKGS))
 FFMPEG_LIBS = $(shell $(PKG_CONFIG) --libs $(FFMPEG_PKGS))
 CPPFLAGS += -D_POSIX_C_SOURCE=200809L $(CTUI_CFLAGS) $(JSON_CFLAGS) \
 	$(FFMPEG_CFLAGS)
-LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS) $(FFMPEG_LIBS)
+LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS) $(FFMPEG_LIBS) -pthread
 # The C++ runtime of the toml11 bridge, for the programs linked by $(CC).
 CXXLIBS ?= -lstdc++
 CFLAGS  ?= -O2
 # Pass WERROR= to build with warnings only (what a package build does).
 WERROR  ?= -Werror
-CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic $(WERROR) -Iinclude
+CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic $(WERROR) -Iinclude -pthread
 CXXFLAGS ?= -O2
 CXXFLAGS += -std=c++11 -Wall -Wextra -Wpedantic $(WERROR) -Iinclude
 PREFIX  ?= /usr/local
@@ -33,7 +33,7 @@ TEST_HEADERS := $(wildcard tests/*.h)
 BUILD   := build
 
 LIB_OBJ := $(BUILD)/cli.o $(BUILD)/config.o $(BUILD)/decoder.o \
-	$(BUILD)/help.o $(BUILD)/ui.o $(BUILD)/toml_bridge.o
+	$(BUILD)/envelope.o $(BUILD)/help.o $(BUILD)/ui.o $(BUILD)/toml_bridge.o
 # What the unit tests link besides their own sources.
 TEST_DEPS := src/config.c $(BUILD)/toml_bridge.o
 
@@ -111,7 +111,7 @@ help: ## Show the targets and the build options.
 	@printf '  %-14s %s\n' \
 		'CC' 'C compiler (default: cc).' \
 		'CXX' 'C++ compiler of the toml11 bridge (g++, or clang++ with CC=clang).' \
-		'CFLAGS' 'C compiler flags (default: -O2 plus the required C11 flags).' \
+		'CFLAGS' 'C compiler flags (default: -O2 plus the required C11 and thread flags).' \
 		'CXXFLAGS' 'C++ compiler flags (default: -O2 plus the required C++11 flags).' \
 		'CPPFLAGS' 'Preprocessor flags; the ctui, json-c and FFmpeg flags are added.' \
 		'LDFLAGS' 'Linker flags.' \
