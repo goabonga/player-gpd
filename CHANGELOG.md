@@ -3,6 +3,12 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.2.0] - 2026-12-31
+
+### Added
+
+- **ui**: show a brand icon at the left of the header (`bcd94b4`)
+
 ## [0.1.0] - 2026-12-30
 
 ### Added
