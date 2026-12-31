@@ -17,14 +17,15 @@ Terminal player for audio and video, built on ctui.
 ## Usage
 
 ```bash
-player-gpd
+player-gpd [PATH]
 player-gpd --help
 player-gpd --version
 player-gpd --dump-config
 player-gpd --check-config
 ```
 
-Press `o` to choose a file or a folder. A file is played; the media files
+`PATH` is an audio or video file, or a folder, to play at startup. Without
+it, press `o` to choose a file or a folder. A file is played; the media files
 of a folder and of its sub-folders are queued in name order and played one
 after the other. The interface shows the title, artist and album tags of the
 track, its waveform with the play position, and the elapsed and total times.
