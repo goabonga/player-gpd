@@ -17,7 +17,7 @@ Terminal player for audio and video, built on ctui.
 ## Usage
 
 ```bash
-player-gpd [PATH]
+player-gpd [--graphics MODE] [PATH]
 player-gpd --help
 player-gpd --version
 player-gpd --dump-config
@@ -37,6 +37,14 @@ sound, above a waveform that starts sixteen times closer, around the play
 position; the seek keys then keep their one second step whatever the zoom.
 A video plays without sound, and says so, when no audio output can be
 opened; a track without picture is then reported and skipped.
+
+`--graphics MODE` chooses how the pictures are drawn: `auto` (the default),
+`symbols` (block characters), `sixel`, `sixel-tmux` (sixel passed through
+tmux, which needs `set -g allow-passthrough on`) or `kitty`. The
+`PLAYER_GPD_GRAPHICS` environment variable sets the default. With `auto`,
+the terminal is used for what it announces, and asked whether it has sixel
+graphics when it only announces characters; under tmux, block characters are
+used. An unknown mode is an error (exit status 2).
 
 In the dialog, `Up` and `Down` move, `Enter` opens a folder or chooses a
 file, `Space` chooses the highlighted folder, `Backspace` goes to the parent
