@@ -24,8 +24,8 @@ player-gpd --dump-config
 player-gpd --check-config
 ```
 
-`PATH` is an audio or video file, or a folder, to play at startup. Without
-it, press `o` to choose a file or a folder. A file is played; the media files
+`PATH` is an audio or video file, an address (`https://...`) or a folder to
+play at startup. Without it, press `o` to choose a file or a folder. A file is played; the media files
 of a folder and of its sub-folders are queued in name order and played one
 after the other. The interface shows the title, artist and album tags of the
 track, its waveform with the play position, and the elapsed and total times.
@@ -37,6 +37,10 @@ sound, above a waveform that starts sixteen times closer, around the play
 position; the seek keys then keep their one second step whatever the zoom.
 A video plays without sound, and says so, when no audio output can be
 opened; a track without picture is then reported and skipped.
+
+An address is read a piece at a time, without waveform. It is given up
+after ten seconds without data, and the connection is made again when it
+drops.
 
 `--graphics MODE` chooses how the pictures are drawn: `auto` (the default),
 `symbols` (block characters), `sixel`, `sixel-tmux` (sixel passed through
