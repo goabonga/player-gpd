@@ -50,3 +50,18 @@ red_bright = 196
 accent = 75
 cyan = 80
 black = 16
+
+# The playback buttons of the Bluetooth audio devices that bluetooth-gpd
+# connects: the action of each one, or "" for none
+[remote]
+enabled = true
+play = "pause"
+pause = "pause"
+stop = "pause"
+next = "next"
+previous = "previous"
+rewind = "seek_back_long"
+forward = "seek_forward_long"
+volume_up = "volume_up"
+volume_down = "volume_down"
+mute = "mute"

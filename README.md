@@ -100,6 +100,39 @@ A click on the waveform seeks to the point under the pointer, a click on a
 track of the playlist plays it, the wheel over the playlist moves the
 choice, and the wheel over the picture of a video zooms it.
 
+## Bluetooth buttons
+
+The playback buttons of the headsets and speakers that
+[bluetooth-gpd](https://github.com/goabonga/bluetooth-gpd) connects drive
+the player. bluetooth-gpd does not use BlueZ, so the player follows its
+daemon itself: it reads the control socket of `bluetooth-daemon`,
+`/run/bluetooth/bluetooth.sock` (`bluetooth.sock` in the folder of the
+`BLUETOOTH_RUNTIME_DIR` environment variable when it is set), which the
+users of the group `bluetooth` can open, and needs a daemon that tells
+about the buttons (the `button` record of its control protocol). Nothing
+is sent to the daemon.
+
+Pair and connect the device with `bluetooth`. The player says when the
+buttons start being followed and when the daemon goes away; it looks for
+the daemon every two seconds and plays as before without it. The shortcuts
+dialog lists the buttons with what each one does, and tells whether they
+are `followed`, waiting for the daemon (`no daemon`) or `off`.
+
+| Button | Default action |
+| --- | --- |
+| `play`, `pause`, `stop` | `pause`: pause or resume, whichever is sent (a headset sends play or pause from what it believes is being played) |
+| `next`, `previous` | `next`, `previous` |
+| `rewind`, `forward` | `seek_back_long`, `seek_forward_long` |
+| `volume_up`, `volume_down` | `volume_up`, `volume_down` |
+| `mute` | `mute` |
+
+A button acts while a dialog is open too. What was pressed before the
+player started is not played back. The volume buttons of a device that
+keeps its own volume, as most headsets do, change that volume in
+bluetooth-gpd and are not told to the player. A remote control that is a
+keyboard (Bluetooth HID) is not followed this way: its keys are those of a
+keyboard, which `[keybindings]` binds when the terminal passes them on.
+
 ## Configuration
 
 player-gpd reads `$XDG_CONFIG_HOME/player-gpd/config.toml` (by default
@@ -119,6 +152,13 @@ a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`,
 `quit`; a key cannot be bound to two actions.
 
 The actions are `help`, `quit`, `open`, `pause`, `seek_back`, `seek_forward`, `restart`, `seek_back_long`, `seek_forward_long`, `next`, `previous`, `playlist`, `track_up`, `track_down`, `page_up`, `page_down`, `play_selected`, `volume_up`, `volume_down`, `mute`, `zoom_in`, `zoom_out`, `wave_zoom_in`, `wave_zoom_out`, `pan_up`, `pan_left`, `pan_down`, `pan_right`, `zoom_reset`, `fullscreen`.
+
+`[remote]` is about the [Bluetooth buttons](#bluetooth-buttons):
+`enabled = false` stops following them, and each button (`play`, `pause`,
+`stop`, `next`, `previous`, `rewind`, `forward`, `volume_up`, `volume_down`,
+`mute`) is given the action it asks, among `pause`, `seek_back`,
+`seek_forward`, `restart`, `seek_back_long`, `seek_forward_long`, `next`,
+`previous`, `volume_up`, `volume_down` and `mute`, or `""` for none.
 
 `[theme]` sets the colours (`foreground`, `background`, `bar`, `dark`, `soft`,
 `inactive`, `text`, `green`, `red`, `yellow`, `info`, `green_bright`,
