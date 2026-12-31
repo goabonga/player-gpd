@@ -4,6 +4,7 @@
 #ifndef PLAYER_GPD_H
 #define PLAYER_GPD_H
 
+#include "audio.h"
 #include "picture.h"
 
 #include <stdio.h>
@@ -13,7 +14,8 @@
 /* What the command line asks of the interface. */
 typedef struct player_gpd_options {
 	const char *path; /* the file or the folder to play, or NULL */
-	player_gpd_graphics graphics; /* how the pictures are drawn */
+	player_gpd_graphics graphics;	/* how the pictures are drawn */
+	player_gpd_audio_backend audio; /* what plays the sound */
 } player_gpd_options;
 
 /*

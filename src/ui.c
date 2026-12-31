@@ -1092,6 +1092,7 @@ int player_gpd_run(const player_gpd_options *options)
 		fprintf(stderr, "player-gpd: %s\n", error);
 		return 1;
 	}
+	player_gpd_audio_set_backend(options->audio);
 	/* before curses takes the terminal, which the choice may ask */
 	player_gpd_graphics graphics = choose_graphics(options->graphics);
 	setlocale(LC_ALL, "");

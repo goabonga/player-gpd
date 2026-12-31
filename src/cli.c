@@ -8,7 +8,7 @@
 #include <string.h>
 
 static const char usage[] =
-    "Usage: player-gpd [--graphics MODE] [PATH]\n"
+    "Usage: player-gpd [--graphics MODE] [--audio OUTPUT] [PATH]\n"
     "       player-gpd --help | --version | --dump-config | --check-config\n";
 
 static int check_config(FILE *out, FILE *err)
@@ -38,8 +38,24 @@ static int interface_options(int argc, char **argv, player_gpd_options *options,
 			env);
 		return 2;
 	}
+	env = getenv("PLAYER_GPD_AUDIO");
+	if (env && *env &&
+	    !player_gpd_audio_backend_parse(env, &options->audio)) {
+		fprintf(err, "player-gpd: unknown PLAYER_GPD_AUDIO '%s'\n",
+			env);
+		return 2;
+	}
 	for (int i = 1; i < argc; i++) {
-		if (strcmp(argv[i], "--graphics") == 0 && i + 1 < argc) {
+		if (strcmp(argv[i], "--audio") == 0 && i + 1 < argc) {
+			if (!player_gpd_audio_backend_parse(argv[++i],
+							    &options->audio)) {
+				fprintf(err,
+					"player-gpd: unknown audio output "
+					"'%s'\n",
+					argv[i]);
+				return 2;
+			}
+		} else if (strcmp(argv[i], "--graphics") == 0 && i + 1 < argc) {
 			if (!player_gpd_graphics_parse(argv[++i],
 						       &options->graphics)) {
 				fprintf(err,
@@ -75,7 +91,11 @@ int player_gpd_cli(int argc, char **argv, player_gpd_options *options,
 		      "queued.\n--graphics MODE draws the "
 		      "pictures as auto (default), symbols, sixel,\n"
 		      "sixel-tmux or kitty; PLAYER_GPD_GRAPHICS sets the "
-		      "default.\nDefaults: F1 or ? shows the "
+		      "default.\n--audio OUTPUT plays the sound through auto "
+		      "(SDL, then ALSA; default), sdl\nor alsa; "
+		      "PLAYER_GPD_AUDIO sets the default and "
+		      "PLAYER_GPD_ALSA_DEVICE the\nALSA device.\nDefaults: F1 "
+		      "or ? shows the "
 		      "shortcuts; q or Ctrl+Q quits.\n",
 		      out);
 		return 0;
