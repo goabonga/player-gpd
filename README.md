@@ -10,8 +10,8 @@ Terminal player for audio and video, built on ctui.
 
 - a C11 compiler (gcc or clang) and a C++11 compiler (g++ or clang++);
 - [ctui](https://github.com/goabonga/ctui) >= 0.2.0, ncursesw, json-c,
-  toml11, FFmpeg (libavformat, libavcodec, libavutil, libswresample) and
-  SDL2, found with `pkg-config`;
+  toml11, FFmpeg (libavformat, libavcodec, libavutil, libswresample,
+  libswscale), SDL2 and chafa, found with `pkg-config`;
 - Python 3 for the interface tests.
 
 ## Usage
