@@ -41,6 +41,14 @@ output; the `PLAYER_GPD_ALSA_DEVICE` environment variable names another
 ALSA device. A video plays without sound, and says so, when no audio output
 can be opened; a track without picture is then reported and skipped.
 
+The full screen of a video opens a window on the display of the machine
+the player runs on, even from an ssh session or tmux, while the terminal
+goes on as before; `Esc`, `f` or `q` in the window, or the full screen key
+in the terminal, close it, and it stays open from a video to the next. The
+`PLAYER_GPD_DISPLAY` environment variable names the display to use (`:0`
+for X11, `wayland-0` for Wayland). Without a display, the terminal shows
+the picture and its progress alone.
+
 An address is read a piece at a time, without waveform. It is given up
 after ten seconds without data, and the connection is made again when it
 drops.
@@ -83,7 +91,7 @@ folder, `.` shows the hidden entries and `Esc` cancels.
 | `>`, `<` | zoom in, out on the waveform, also under a video |
 | `w`, `a`, `s`, `d` | move up, left, down, right in the zoomed picture |
 | `0` | show the whole picture |
-| `f` | full screen for a video: the picture and its progress alone |
+| `f` | full screen for a video, in a window of the display or else in the terminal; again to leave it |
 
 The keys can be changed in the [configuration](#configuration).
 
