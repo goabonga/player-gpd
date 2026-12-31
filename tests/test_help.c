@@ -201,6 +201,8 @@ static void test_playback_shortcuts(void)
 		     "d") == 0);
 	CHECK(strcmp(keys_of(&help, "View", "Show the whole picture"), "0") ==
 	      0);
+	CHECK(strcmp(keys_of(&help, "View", "Full screen for a video"), "f") ==
+	      0);
 }
 
 static void test_closed_dialog_ignores_events(void)

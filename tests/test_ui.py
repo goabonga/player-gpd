@@ -748,5 +748,35 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
+    def test_f_gives_the_terminal_to_the_picture(self):
+        pid, master = self.filming()
+        os.write(master, b"f")
+        self.still_running(pid, master)
+        data = self.shows(master, rb"00:00 ")
+        self.assertNotIn(b"Now playing", data)
+        self.assertNotIn(b"player-gpd", data)
+        self.shows(master, PICTURE)
+        os.write(master, b"f")
+        self.shows(master, rb"Now playing")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_f_does_nothing_on_a_track_without_picture(self):
+        pid, master = self.paused()
+        os.write(master, b"f")
+        self.shows(master, rb"Now playing")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_open_dialog_leaves_the_full_screen(self):
+        pid, master = self.filming()
+        os.write(master, b"fo")
+        self.shows(master, rb"Open file or folder")
+        os.write(master, b"\x1b")
+        self.shows(master, rb"Now playing")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
