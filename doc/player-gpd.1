@@ -50,7 +50,7 @@ Open a file or a folder.
 Pause or resume; play again a track that ended.
 .TP
 .BR Left ", " Right
-Seek 1 second back, forward.
+Seek 1 second back, forward; each zoom level halves the step (15 ms at 64x).
 .TP
 .B Home
 Restart the track.
@@ -77,6 +77,9 @@ start).
 .TP
 .B m
 Mute or unmute; a volume key unmutes too.
+.TP
+.BR + ", " = ", " -
+Zoom in, out on the waveform, from 1x to 64x, around the play position.
 .PP
 Opening a folder shows its playlist, where the track being played is marked.
 A click on the waveform seeks to the point under the pointer, a click on a
@@ -115,7 +118,7 @@ character (\fBq\fR, \fB?\fR), \fBCtrl+A\fR to
 \fBEnter\fR, \fBTab\fR, \fBSpace\fR, \fBBackspace\fR or \fBDelete\fR.
 An empty list disables an action, except \fBquit\fR; a key cannot be
 bound to two actions.
-The actions are \fBhelp\fR, \fBquit\fR, \fBopen\fR, \fBpause\fR, \fBseek_back\fR, \fBseek_forward\fR, \fBrestart\fR, \fBseek_back_long\fR, \fBseek_forward_long\fR, \fBnext\fR, \fBprevious\fR, \fBplaylist\fR, \fBtrack_up\fR, \fBtrack_down\fR, \fBpage_up\fR, \fBpage_down\fR, \fBplay_selected\fR, \fBvolume_up\fR, \fBvolume_down\fR, \fBmute\fR.
+The actions are \fBhelp\fR, \fBquit\fR, \fBopen\fR, \fBpause\fR, \fBseek_back\fR, \fBseek_forward\fR, \fBrestart\fR, \fBseek_back_long\fR, \fBseek_forward_long\fR, \fBnext\fR, \fBprevious\fR, \fBplaylist\fR, \fBtrack_up\fR, \fBtrack_down\fR, \fBpage_up\fR, \fBpage_down\fR, \fBplay_selected\fR, \fBvolume_up\fR, \fBvolume_down\fR, \fBmute\fR, \fBzoom_in\fR, \fBzoom_out\fR.
 .TP
 \fB[theme]\fR
 Sets the colours (\fBforeground\fR, \fBbackground\fR, \fBbar\fR,
