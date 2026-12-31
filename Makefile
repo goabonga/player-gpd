@@ -71,7 +71,8 @@ $(BUILD):
 TESTS := $(BUILD)/test_audio $(BUILD)/test_cli $(BUILD)/test_config \
 	$(BUILD)/test_decoder $(BUILD)/test_envelope $(BUILD)/test_help \
 	$(BUILD)/test_open $(BUILD)/test_picture $(BUILD)/test_playlist \
-	$(BUILD)/test_render $(BUILD)/test_source $(BUILD)/test_video
+	$(BUILD)/test_render $(BUILD)/test_source $(BUILD)/test_video \
+	$(BUILD)/test_window
 
 test: $(TESTS) $(BUILD)/player-gpd ## Run the unit, interface and install tests.
 	$(BUILD)/test_audio
@@ -86,6 +87,7 @@ test: $(TESTS) $(BUILD)/player-gpd ## Run the unit, interface and install tests.
 	$(BUILD)/test_render
 	$(BUILD)/test_source
 	$(BUILD)/test_video
+	$(BUILD)/test_window
 	$(PYTHON) tests/test_ui.py $(BUILD)/player-gpd
 	sh tests/test-install.sh
 
@@ -136,6 +138,10 @@ $(BUILD)/test_source: tests/test_source.c src/source.c $(HEADERS) $(TEST_HEADERS
 $(BUILD)/test_video: tests/test_video.c src/video.c src/source.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
 		$(LDFLAGS) -o $@ tests/test_video.c src/video.c src/source.c $(LDLIBS)
+
+$(BUILD)/test_window: tests/test_window.c src/window.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
+		$(LDFLAGS) -o $@ tests/test_window.c src/window.c $(LDLIBS)
 
 format: ## Format the sources with clang-format.
 	clang-format -i $(SOURCES)
