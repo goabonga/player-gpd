@@ -72,6 +72,7 @@ folder, `.` shows the hidden entries and `Esc` cancels.
 | `>`, `<` | zoom in, out on the waveform, also under a video |
 | `w`, `a`, `s`, `d` | move up, left, down, right in the zoomed picture |
 | `0` | show the whole picture |
+| `f` | full screen for a video: the picture and its progress alone |
 
 The keys can be changed in the [configuration](#configuration).
 
@@ -98,7 +99,7 @@ a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`,
 `PageUp`, `PageDown`, `Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an action, except
 `quit`; a key cannot be bound to two actions.
 
-The actions are `help`, `quit`, `open`, `pause`, `seek_back`, `seek_forward`, `restart`, `seek_back_long`, `seek_forward_long`, `next`, `previous`, `playlist`, `track_up`, `track_down`, `page_up`, `page_down`, `play_selected`, `volume_up`, `volume_down`, `mute`, `zoom_in`, `zoom_out`, `wave_zoom_in`, `wave_zoom_out`, `pan_up`, `pan_left`, `pan_down`, `pan_right`, `zoom_reset`.
+The actions are `help`, `quit`, `open`, `pause`, `seek_back`, `seek_forward`, `restart`, `seek_back_long`, `seek_forward_long`, `next`, `previous`, `playlist`, `track_up`, `track_down`, `page_up`, `page_down`, `play_selected`, `volume_up`, `volume_down`, `mute`, `zoom_in`, `zoom_out`, `wave_zoom_in`, `wave_zoom_out`, `pan_up`, `pan_left`, `pan_down`, `pan_right`, `zoom_reset`, `fullscreen`.
 
 `[theme]` sets the colours (`foreground`, `background`, `bar`, `dark`, `soft`,
 `inactive`, `text`, `green`, `red`, `yellow`, `info`, `green_bright`,

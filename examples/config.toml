@@ -29,6 +29,7 @@ pan_left = ["a"]
 pan_down = ["s"]
 pan_right = ["d"]
 zoom_reset = ["0"]
+fullscreen = ["f"]
 
 # xterm-256 indexes (-1 = terminal default), names or #RRGGBB strings
 [theme]
