@@ -111,6 +111,14 @@ class UiTests(unittest.TestCase):
                 return data
         self.fail(f"{pattern!r} not shown")
 
+    def restore(self, master):
+        """Give the terminal the size it started with, for the clicks."""
+        if self.columns % 2:
+            self.columns -= 1
+            size = struct.pack("HHHH", self.rows, self.columns, 0, 0)
+            fcntl.ioctl(master, termios.TIOCSWINSZ, size)
+            self.still_running(None, master)
+
     def state(self, master, name):
         """Wait for a state of the playback in the footer."""
         return self.shows(master, rb"(?<!Now) " + name + rb" ")
@@ -184,7 +192,7 @@ class UiTests(unittest.TestCase):
         while time.monotonic() < end:
             if select.select([master], [], [], 0.05)[0]:
                 os.read(master, 4096)
-            if os.waitpid(pid, os.WNOHANG)[0]:
+            if pid and os.waitpid(pid, os.WNOHANG)[0]:
                 return False
         return True
 
@@ -353,6 +361,44 @@ class UiTests(unittest.TestCase):
         os.write(master, b" ")
         self.state(master, b"playing")
         self.state(master, b"ended")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
+    def paused(self, seconds=60):
+        """A track of the given length, paused at its start."""
+        pid, master = self.spawn(args=[self.tone("tone.wav", seconds=seconds)])
+        self.state(master, b"playing")
+        os.write(master, b" ")
+        self.state(master, b"paused")
+        return pid, master
+
+    def test_the_arrows_seek_and_home_restarts(self):
+        pid, master = self.paused()
+        os.write(master, b"\x1bOC" * 5)
+        self.shows(master, rb"00:05 ")
+        os.write(master, b"\x1bOD" * 2)
+        self.shows(master, rb"00:03 ")
+        os.write(master, b"\x1bOH")
+        self.shows(master, rb"00:00 ")
+        os.write(master, b"\x1bOD")
+        self.shows(master, rb"00:00 ")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_seeking_stops_at_the_end_of_the_track(self):
+        pid, master = self.paused(seconds=3)
+        os.write(master, b"\x1bOC" * 8)
+        self.shows(master, rb"00:03 .* 00:03")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_click_on_the_waveform_seeks_there(self):
+        pid, master = self.paused()
+        self.restore(master)
+        # the middle of the waveform, which spans columns 3 to 78
+        os.write(master, b"\x1b[<0;41;10M\x1b[<0;41;10m")
+        self.shows(master, rb"00:30 ")
         os.write(master, b"q")
         self.assertEqual(self.wait_exit(pid, master), 0)
 

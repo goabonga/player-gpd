@@ -152,6 +152,12 @@ static void test_playback_shortcuts(void)
 		     "o") == 0);
 	CHECK(strcmp(keys_of(&help, "Playback", "Pause or resume"), "Space") ==
 	      0);
+	CHECK(strcmp(keys_of(&help, "Playback", "Seek 1 second back"),
+		     "Left") == 0);
+	CHECK(strcmp(keys_of(&help, "Playback", "Seek 1 second forward"),
+		     "Right") == 0);
+	CHECK(strcmp(keys_of(&help, "Playback", "Restart the track"), "Home") ==
+	      0);
 }
 
 static void test_closed_dialog_ignores_events(void)
