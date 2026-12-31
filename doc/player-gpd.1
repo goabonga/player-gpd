@@ -45,6 +45,9 @@ Quit.
 .TP
 .B o
 Open a file or a folder.
+.TP
+.B Space
+Pause or resume; play again a track that ended.
 .SH "OPTIONS"
 .TP
 .BR \-h ", " \-\-help
@@ -71,13 +74,14 @@ player-gpd \-\-check\-config
 .EE
 .TP
 \fB[keybindings]\fR
-Binds each action (\fBhelp\fR, \fBquit\fR, \fBopen\fR) to a shortcut or
-to a list of up to four: a printable character (\fBq\fR, \fB?\fR), \fBCtrl+A\fR to
+Binds each action to a shortcut or to a list of up to four: a printable
+character (\fBq\fR, \fB?\fR), \fBCtrl+A\fR to
 \fBCtrl+Z\fR, \fBF1\fR to \fBF24\fR, \fBUp\fR, \fBDown\fR, \fBLeft\fR,
 \fBRight\fR, \fBHome\fR, \fBEnd\fR, \fBPageUp\fR, \fBPageDown\fR,
 \fBEnter\fR, \fBTab\fR, \fBSpace\fR, \fBBackspace\fR or \fBDelete\fR.
 An empty list disables an action, except \fBquit\fR; a key cannot be
 bound to two actions.
+The actions are \fBhelp\fR, \fBquit\fR, \fBopen\fR, \fBpause\fR.
 .TP
 \fB[theme]\fR
 Sets the colours (\fBforeground\fR, \fBbackground\fR, \fBbar\fR,
