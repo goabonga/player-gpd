@@ -182,6 +182,7 @@ static void test_playback_shortcuts(void)
 		     "Enter") == 0);
 	CHECK(strcmp(keys_of(&help, "Playback", "Volume up"), "Up") == 0);
 	CHECK(strcmp(keys_of(&help, "Playback", "Volume down"), "Down") == 0);
+	CHECK(strcmp(keys_of(&help, "Playback", "Mute or unmute"), "m") == 0);
 }
 
 static void test_closed_dialog_ignores_events(void)

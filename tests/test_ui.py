@@ -522,5 +522,17 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
+    def test_m_mutes_and_a_volume_key_unmutes(self):
+        pid, master = self.paused()
+        os.write(master, b"m")
+        self.shows(master, rb"volume muted")
+        os.write(master, b"m")
+        self.shows(master, rb"volume 80%")
+        os.write(master, b"m\x1bOA")
+        self.shows(master, rb"volume 85%")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
