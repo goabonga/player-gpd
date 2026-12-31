@@ -8,6 +8,8 @@ player-gpd \- terminal audio and video player
 .B player-gpd
 .RB [ \-\-graphics
 .IR MODE ]
+.RB [ \-\-audio
+.IR OUTPUT ]
 .RI [ PATH ]
 .br
 .B player-gpd \-\-help
@@ -125,6 +127,10 @@ With \fBauto\fR, the terminal is used for what it announces, and asked
 whether it has sixel graphics when it only announces characters; under tmux,
 block characters are used.
 .TP
+.BI \-\-audio " OUTPUT"
+Choose what plays the sound: \fBauto\fR (SDL, then ALSA; the default),
+\fBsdl\fR or \fBalsa\fR.
+.TP
 .BR \-h ", " \-\-help
 Print the usage and exit.
 .TP
@@ -182,6 +188,9 @@ the standard error.
 .TP
 .B PLAYER_GPD_ALSA_DEVICE
 The ALSA device that plays the sound; \fBdefault\fR when unset.
+.TP
+.B PLAYER_GPD_AUDIO
+The default of \fB\-\-audio\fR.
 .TP
 .B PLAYER_GPD_GRAPHICS
 The default of \fB\-\-graphics\fR.
