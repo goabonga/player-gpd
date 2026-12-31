@@ -833,5 +833,40 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
+    def test_f_opens_a_window_on_the_display_when_there_is_one(self):
+        pid, master = self.spawn(args=[self.film("film.avi")],
+                                 SDL_VIDEODRIVER="dummy")
+        self.state(master, b"playing")
+        os.write(master, b"f")
+        data = self.shows(master, rb"full screen on the display of the machine")
+        self.assertIn(b"Now playing", data)  # the terminal goes on
+        os.write(master, b"f")  # closes the window
+        self.still_running(pid, master)
+        self.assertIn(b"Now playing", self.state(master, b"playing"))
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_window_stays_from_a_video_to_the_next(self):
+        self.film("films/1-first.avi", seconds=20)
+        self.film("films/2-second.avi", seconds=20)
+        pid, master = self.spawn(args=[os.path.join(self.music, "films")],
+                                 SDL_VIDEODRIVER="dummy")
+        self.shows(master, rb"> 1-first\.avi")
+        os.write(master, b"fn")
+        self.shows(master, rb"> 2-second\.avi")
+        os.write(master, b"q")  # with the window open
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_without_a_display_f_says_so_and_uses_the_terminal(self):
+        pid, master = self.filming()
+        os.write(master, b"f")
+        self.still_running(pid, master)
+        os.write(master, b"f")
+        data = self.shows(master, rb"no display on this machine")
+        self.assertIn(b"Now playing", data)
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
