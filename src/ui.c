@@ -49,10 +49,16 @@
 #define PANE_WIDTH 40
 #define PANE_MIN_COLS 80 /* a narrower terminal halves the panel */
 #define PAGE_ROWS 10
-#define WAVE_ROWS 6	     /* the waveform under a picture */
-#define VIDEO_WAVE_ZOOM 4    /* under a picture it shows 1/16 of the track */
+#define WAVE_ROWS 6	  /* the waveform under a picture */
+#define VIDEO_WAVE_ZOOM 4 /* under a picture it shows 1/16 of the track */
+#define VIEW_SPAN 10000	  /* the centre of the view goes from 0 to this */
+#define VIEW_CENTRE (VIEW_SPAN / 2)
 #define WAVE_MIN_PEAK 0.005f /* the waveform is raised by 46 dB at most */
 #define WAVE_FILL 0.7f	     /* height a typical loud point reaches */
+
+/* Magnification of the picture, in percent, from one level to the next. */
+static const int view_zoom[] = {100, 125, 150, 200, 300, 400, 600, 800};
+#define VIEW_ZOOM_MAX ((int)(sizeof(view_zoom) / sizeof(view_zoom[0])) - 1)
 
 typedef struct player {
 	const player_gpd_config *config;
@@ -77,10 +83,12 @@ typedef struct player {
 	ctui_list_item *items; /* one per track, its text owned by labels */
 	char **labels;
 	size_t item_count;
-	float volume;	/* the gain of the player itself, 0 to 1 */
-	bool muted;	/* silent, the volume is kept for the next unmute */
-	int zoom;	/* the waveform shows BUCKETS >> zoom buckets */
-	int video_zoom; /* the same under a picture */
+	float volume;	    /* the gain of the player itself, 0 to 1 */
+	bool muted;	    /* silent, the volume is kept for the next unmute */
+	int zoom;	    /* the waveform shows BUCKETS >> zoom buckets */
+	int video_zoom;	    /* the same under a picture */
+	int view_level;	    /* index in view_zoom of the magnified picture */
+	int view_x, view_y; /* centre of the part of the picture shown */
 } player;
 
 static volatile sig_atomic_t stop_requested;
@@ -253,6 +261,9 @@ static bool play_current(player *p)
 	player_gpd_audio_set_paused(p->audio, false);
 	if (player_gpd_audio_info(p->audio)->has_video)
 		p->video = player_gpd_video_open(path, audio_clock, p->audio);
+	p->view_level = 0;
+	p->view_x = VIEW_CENTRE;
+	p->view_y = VIEW_CENTRE;
 	if (player_gpd_audio_warning(p->audio)[0])
 		say(p, true, "%s", player_gpd_audio_warning(p->audio));
 	rebuild_list(p);
@@ -314,18 +325,69 @@ static void change_volume(player *p, float delta)
 }
 
 /* How many times the waveform is magnified. */
+static int clamp(int n, int low, int high)
+{
+	return n < low ? low : n > high ? high : n;
+}
+
+/* Sends the magnified part of the picture to the video thread, keeping the
+ * part inside the picture. */
+static void apply_view(player *p)
+{
+	int percent = view_zoom[p->view_level];
+	int half = VIEW_CENTRE * 100 / percent;
+
+	p->view_x = clamp(p->view_x, half, VIEW_SPAN - half);
+	p->view_y = clamp(p->view_y, half, VIEW_SPAN - half);
+	if (p->video)
+		player_gpd_video_set_view(p->video, percent, p->view_x,
+					  p->view_y);
+}
+
+static void zoom_view(player *p, int delta)
+{
+	p->view_level = clamp(p->view_level + delta, 0, VIEW_ZOOM_MAX);
+	apply_view(p);
+}
+
+/* Moves the magnified part by a tenth of what it shows. */
+static void pan_view(player *p, int dx, int dy)
+{
+	int step = VIEW_SPAN * 10 / view_zoom[p->view_level];
+
+	p->view_x += dx * step;
+	p->view_y += dy * step;
+	apply_view(p);
+}
+
+static void reset_view(player *p)
+{
+	p->view_level = 0;
+	p->view_x = VIEW_CENTRE;
+	p->view_y = VIEW_CENTRE;
+	apply_view(p);
+}
+
 static int zoom_factor(const player *p)
 {
 	return (int)(1u << (unsigned)(p->video ? p->video_zoom : p->zoom));
 }
 
 /* The waveform under a picture has a zoom of its own. */
-static void change_zoom(player *p, int delta)
+static void change_wave_zoom(player *p, int delta)
 {
 	int *zoom = p->video ? &p->video_zoom : &p->zoom;
-	int next = *zoom + delta;
 
-	*zoom = next < 0 ? 0 : next > ZOOM_MAX ? ZOOM_MAX : next;
+	*zoom = clamp(*zoom + delta, 0, ZOOM_MAX);
+}
+
+/* The zoom keys act on what is looked at: the picture when there is one. */
+static void change_zoom(player *p, int delta)
+{
+	if (p->video)
+		zoom_view(p, delta);
+	else
+		change_wave_zoom(p, delta);
 }
 
 static void toggle_mute(player *p)
@@ -573,8 +635,16 @@ static void draw_levels(const player *p, int y, int x, int width)
 	else
 		snprintf(volume, sizeof(volume), "%d%%",
 			 (int)(p->volume * 100.0f + 0.5f));
-	snprintf(line, sizeof(line), "volume %s   zoom x%d", volume,
-		 zoom_factor(p));
+	if (p->video) {
+		int percent = view_zoom[p->view_level];
+
+		snprintf(line, sizeof(line),
+			 "volume %s   zoom x%d.%02d   wave x%d", volume,
+			 percent / 100, percent % 100, zoom_factor(p));
+	} else {
+		snprintf(line, sizeof(line), "volume %s   zoom x%d", volume,
+			 zoom_factor(p));
+	}
 	ctui_put(y, x, width, line, ctui_attr(CTUI_PAIR_BODY, false));
 }
 
@@ -745,12 +815,16 @@ static void click(player *p, int y, int x)
 	}
 }
 
-/* The wheel over the panel moves its choice. */
-static void wheel(player *p, int x, bool up)
+/* The wheel over the picture zooms it; over the panel it moves the choice. */
+static void wheel(player *p, int y, int x, bool up)
 {
+	layout l = make_layout(p);
 	int pane = pane_width(p);
 
-	if (pane && x >= COLS - pane)
+	if (p->video && y >= l.video_y && y < l.video_y + l.video_h &&
+	    x >= l.video_x && x < l.video_x + l.video_w)
+		zoom_view(p, up ? 1 : -1);
+	else if (pane && x >= COLS - pane)
 		move_choice(p, up ? KEY_UP : KEY_DOWN);
 }
 
@@ -770,7 +844,8 @@ static void mouse(player *p)
 		} else if (event.bstate & BUTTON1_PRESSED) {
 			click(p, event.y, event.x);
 		} else if (event.bstate & (BUTTON4_PRESSED | BUTTON5_PRESSED)) {
-			wheel(p, event.x, event.bstate & BUTTON4_PRESSED);
+			wheel(p, event.y, event.x,
+			      event.bstate & BUTTON4_PRESSED);
 		}
 	}
 }
@@ -861,6 +936,27 @@ static bool handle(player *p, int key)
 		break;
 	case PLAYER_GPD_ACT_ZOOM_OUT:
 		change_zoom(p, -1);
+		break;
+	case PLAYER_GPD_ACT_WAVE_ZOOM_IN:
+		change_wave_zoom(p, 1);
+		break;
+	case PLAYER_GPD_ACT_WAVE_ZOOM_OUT:
+		change_wave_zoom(p, -1);
+		break;
+	case PLAYER_GPD_ACT_PAN_UP:
+		pan_view(p, 0, -1);
+		break;
+	case PLAYER_GPD_ACT_PAN_LEFT:
+		pan_view(p, -1, 0);
+		break;
+	case PLAYER_GPD_ACT_PAN_DOWN:
+		pan_view(p, 0, 1);
+		break;
+	case PLAYER_GPD_ACT_PAN_RIGHT:
+		pan_view(p, 1, 0);
+		break;
+	case PLAYER_GPD_ACT_ZOOM_RESET:
+		reset_view(p);
 		break;
 	default:
 		break;

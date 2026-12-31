@@ -618,7 +618,7 @@ class UiTests(unittest.TestCase):
         self.state(master, b"playing")
         os.write(master, b" ")
         self.state(master, b"paused")
-        self.shows(master, rb"zoom x16\D")
+        self.shows(master, rb"wave x16\D")
         os.write(master, b"\x1bOC" * 3)
         self.shows(master, rb"00:03 ")
         os.write(master, b"q")

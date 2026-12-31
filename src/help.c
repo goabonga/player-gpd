@@ -40,6 +40,13 @@ static const help_line playlist_lines[] = {
 static const help_line view_lines[] = {
     {PLAYER_GPD_ACT_ZOOM_IN, "Zoom in"},
     {PLAYER_GPD_ACT_ZOOM_OUT, "Zoom out"},
+    {PLAYER_GPD_ACT_WAVE_ZOOM_IN, "Zoom in on the waveform of a video"},
+    {PLAYER_GPD_ACT_WAVE_ZOOM_OUT, "Zoom out on the waveform of a video"},
+    {PLAYER_GPD_ACT_PAN_UP, "Move up in the zoomed picture"},
+    {PLAYER_GPD_ACT_PAN_LEFT, "Move left in the zoomed picture"},
+    {PLAYER_GPD_ACT_PAN_DOWN, "Move down in the zoomed picture"},
+    {PLAYER_GPD_ACT_PAN_RIGHT, "Move right in the zoomed picture"},
+    {PLAYER_GPD_ACT_ZOOM_RESET, "Show the whole picture"},
 };
 
 static ctui_help_entry general[3];

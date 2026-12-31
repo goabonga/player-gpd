@@ -43,6 +43,13 @@ static const action_spec actions[PLAYER_GPD_ACT_COUNT] = {
     [PLAYER_GPD_ACT_MUTE] = {"mute", {"m"}},
     [PLAYER_GPD_ACT_ZOOM_IN] = {"zoom_in", {"+", "="}},
     [PLAYER_GPD_ACT_ZOOM_OUT] = {"zoom_out", {"-"}},
+    [PLAYER_GPD_ACT_WAVE_ZOOM_IN] = {"wave_zoom_in", {">"}},
+    [PLAYER_GPD_ACT_WAVE_ZOOM_OUT] = {"wave_zoom_out", {"<"}},
+    [PLAYER_GPD_ACT_PAN_UP] = {"pan_up", {"w"}},
+    [PLAYER_GPD_ACT_PAN_LEFT] = {"pan_left", {"a"}},
+    [PLAYER_GPD_ACT_PAN_DOWN] = {"pan_down", {"s"}},
+    [PLAYER_GPD_ACT_PAN_RIGHT] = {"pan_right", {"d"}},
+    [PLAYER_GPD_ACT_ZOOM_RESET] = {"zoom_reset", {"0"}},
 };
 
 static int normalize(int key)
