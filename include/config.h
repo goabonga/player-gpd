@@ -45,6 +45,29 @@ typedef enum player_gpd_action {
 	PLAYER_GPD_ACT_COUNT
 } player_gpd_action;
 
+/* A playback button of a Bluetooth audio device (a headset, a speaker), by
+ * the name bluetooth-gpd gives it. */
+typedef enum player_gpd_button {
+	PLAYER_GPD_BUTTON_PLAY,
+	PLAYER_GPD_BUTTON_PAUSE,
+	PLAYER_GPD_BUTTON_STOP,
+	PLAYER_GPD_BUTTON_NEXT,
+	PLAYER_GPD_BUTTON_PREVIOUS,
+	PLAYER_GPD_BUTTON_REWIND,
+	PLAYER_GPD_BUTTON_FORWARD,
+	PLAYER_GPD_BUTTON_VOLUME_UP,
+	PLAYER_GPD_BUTTON_VOLUME_DOWN,
+	PLAYER_GPD_BUTTON_MUTE,
+	PLAYER_GPD_BUTTON_COUNT
+} player_gpd_button;
+
+/* What the buttons of the Bluetooth audio devices do. */
+typedef struct player_gpd_remote_config {
+	bool enabled; /* the buttons are followed */
+	/* the action of each button, PLAYER_GPD_ACT_COUNT for none */
+	player_gpd_action buttons[PLAYER_GPD_BUTTON_COUNT];
+} player_gpd_remote_config;
+
 typedef struct player_gpd_binding {
 	int keys[PLAYER_GPD_BINDING_KEYS];
 	size_t count;
@@ -56,6 +79,7 @@ typedef struct player_gpd_config {
 	ctui_palette palette;
 	ctui_style style;
 	int foreground, background;
+	player_gpd_remote_config remote;
 	char path[4096]; /* the file that was read, empty for the defaults */
 } player_gpd_config;
 
@@ -75,6 +99,13 @@ player_gpd_action player_gpd_config_action(const player_gpd_config *config,
 /* The key code of a shortcut name ("Ctrl+Q", "F1", "PageUp", "Shift+Left",
  * "q"), or -1. */
 int player_gpd_config_key(const char *name);
+
+/* The name of a button ("play", "volume_up"), which is its key in the
+ * [remote] table. */
+const char *player_gpd_config_button_name(player_gpd_button button);
+
+/* The button of a name, or PLAYER_GPD_BUTTON_COUNT. */
+player_gpd_button player_gpd_config_button(const char *name);
 
 /* Installs the palette and the colours; call after newterm(). */
 void player_gpd_config_apply(player_gpd_config *config);
