@@ -20,6 +20,8 @@ play_selected = ["Enter"]
 volume_up = ["Up"]
 volume_down = ["Down"]
 mute = ["m"]
+zoom_in = ["+", "="]
+zoom_out = ["-"]
 
 # xterm-256 indexes (-1 = terminal default), names or #RRGGBB strings
 [theme]
