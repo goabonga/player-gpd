@@ -507,5 +507,20 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
+    def test_up_and_down_set_the_volume(self):
+        pid, master = self.paused()
+        self.shows(master, rb"volume 80%")
+        os.write(master, b"\x1bOA" * 2)
+        self.shows(master, rb"volume 90%")
+        os.write(master, b"\x1bOA" * 5)
+        self.shows(master, rb"volume 100%")
+        os.write(master, b"\x1bOB" * 25)
+        self.shows(master, rb"volume 0%")
+        os.write(master, b"\x1bOA")
+        self.shows(master, rb"volume 5%")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

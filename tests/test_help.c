@@ -180,6 +180,8 @@ static void test_playback_shortcuts(void)
 		     "PageDown") == 0);
 	CHECK(strcmp(keys_of(&help, "Playlist", "Play the chosen track"),
 		     "Enter") == 0);
+	CHECK(strcmp(keys_of(&help, "Playback", "Volume up"), "Up") == 0);
+	CHECK(strcmp(keys_of(&help, "Playback", "Volume down"), "Down") == 0);
 }
 
 static void test_closed_dialog_ignores_events(void)
