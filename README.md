@@ -32,6 +32,12 @@ track, its waveform with the play position, and the elapsed and total times.
 The waveform fills in while the track is read in the background. A file
 that cannot be played is reported and skipped.
 
+The picture of a video file is shown in the terminal, in step with the
+sound, above a waveform that starts sixteen times closer, around the play
+position; the seek keys then keep their one second step whatever the zoom.
+A video plays without sound, and says so, when no audio output can be
+opened; a track without picture is then reported and skipped.
+
 In the dialog, `Up` and `Down` move, `Enter` opens a folder or chooses a
 file, `Space` chooses the highlighted folder, `Backspace` goes to the parent
 folder, `.` shows the hidden entries and `Esc` cancels.
@@ -45,7 +51,7 @@ folder, `.` shows the hidden entries and `Esc` cancels.
 | `q`, `Ctrl+Q` | quit |
 | `o` | open a file or a folder |
 | `Space` | pause or resume; play again a track that ended |
-| `Left`, `Right` | seek 1 second back, forward, halved by each zoom level (15 ms at 64x) |
+| `Left`, `Right` | seek 1 second back, forward, halved by each zoom level of a track without picture (15 ms at 64x) |
 | `Home` | restart the track |
 | `Shift+Left`, `Shift+Right` | seek 10 seconds back, forward |
 | `n`, `b` | next track, previous track (`b` restarts a track played for more than 3 seconds) |
