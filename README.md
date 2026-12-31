@@ -44,6 +44,7 @@ folder, `.` shows the hidden entries and `Esc` cancels.
 | `Esc` | close the keyboard shortcuts |
 | `q`, `Ctrl+Q` | quit |
 | `o` | open a file or a folder |
+| `Space` | pause or resume; play again a track that ended |
 
 The keys can be changed in the [configuration](#configuration).
 
@@ -59,11 +60,13 @@ player-gpd --dump-config > ~/.config/player-gpd/config.toml   # start from the d
 player-gpd --check-config                                 # validate the file
 ```
 
-`[keybindings]` binds each action (`help`, `quit`, `open`) to a shortcut or to a list
-of up to four: a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1`
-to `F24`, `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`,
-`Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an
-action, except `quit`; a key cannot be bound to two actions.
+`[keybindings]` binds each action to a shortcut or to a list of up to four:
+a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`,
+`Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Enter`, `Tab`,
+`Space`, `Backspace` or `Delete`. An empty list disables an action, except
+`quit`; a key cannot be bound to two actions.
+
+The actions are `help`, `quit`, `open`, `pause`.
 
 `[theme]` sets the colours (`foreground`, `background`, `bar`, `dark`, `soft`,
 `inactive`, `text`, `green`, `red`, `yellow`, `info`, `green_bright`,
