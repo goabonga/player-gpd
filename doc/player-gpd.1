@@ -6,6 +6,8 @@
 player-gpd \- terminal audio and video player
 .SH "SYNOPSIS"
 .B player-gpd
+.RB [ \-\-graphics
+.IR MODE ]
 .RI [ PATH ]
 .br
 .B player-gpd \-\-help
@@ -94,6 +96,14 @@ track of the playlist plays it, and the wheel over the playlist moves the
 choice.
 .SH "OPTIONS"
 .TP
+.BI \-\-graphics " MODE"
+Choose how the pictures are drawn: \fBauto\fR (the default), \fBsymbols\fR
+(block characters), \fBsixel\fR, \fBsixel\-tmux\fR (sixel passed through
+tmux, which needs \fBset \-g allow\-passthrough on\fR) or \fBkitty\fR.
+With \fBauto\fR, the terminal is used for what it announces, and asked
+whether it has sixel graphics when it only announces characters; under tmux,
+block characters are used.
+.TP
 .BR \-h ", " \-\-help
 Print the usage and exit.
 .TP
@@ -145,8 +155,12 @@ The terminal is not interactive or cannot be initialised, or the
 configuration is invalid.
 .TP
 .B 2
-Invalid command line; the usage is printed on the standard error.
+Invalid command line or environment; the usage or the reason is printed on
+the standard error.
 .SH "ENVIRONMENT"
+.TP
+.B PLAYER_GPD_GRAPHICS
+The default of \fB\-\-graphics\fR.
 .TP
 .B XDG_CONFIG_HOME
 The folder of \fBplayer-gpd/config.toml\fR; \fB~/.config\fR when unset.
