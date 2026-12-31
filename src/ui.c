@@ -34,13 +34,10 @@ static void draw_brand(const char *icon)
 
 static void draw(const player_gpd_config *config, const player_gpd_help *help)
 {
-	ctui_tab tab = {.label = "player-gpd", .enabled = true};
 	bool unicode = ctui_theme_unicode();
 	/* The trailing space keeps the cell of the divider. */
 	ctui_tabbar bar = {.brand =
-			       unicode ? BRAND_UNICODE " " : BRAND_ASCII " ",
-			   .tabs = &tab,
-			   .count = 1};
+			       unicode ? BRAND_UNICODE " " : BRAND_ASCII " "};
 	const ctui_segment left[] = {{"player-gpd", CTUI_TONE_DARK, true}};
 	const ctui_segment right[] = {
 	    {PLAYER_GPD_VERSION, CTUI_TONE_DARK, false}};
