@@ -337,5 +337,25 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
+    def test_space_pauses_and_resumes(self):
+        pid, master = self.spawn(args=[self.tone("tone.wav", seconds=30)])
+        self.state(master, b"playing")
+        os.write(master, b" ")
+        self.state(master, b"paused")
+        os.write(master, b" ")
+        self.state(master, b"playing")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_space_plays_an_ended_track_again(self):
+        pid, master = self.spawn(args=[self.tone("tone.wav", seconds=1)])
+        self.state(master, b"ended")
+        os.write(master, b" ")
+        self.state(master, b"playing")
+        self.state(master, b"ended")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

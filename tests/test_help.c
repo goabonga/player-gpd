@@ -150,6 +150,8 @@ static void test_playback_shortcuts(void)
 	player_gpd_help_open(&help);
 	CHECK(strcmp(keys_of(&help, "Playback", "Open a file or a folder"),
 		     "o") == 0);
+	CHECK(strcmp(keys_of(&help, "Playback", "Pause or resume"), "Space") ==
+	      0);
 }
 
 static void test_closed_dialog_ignores_events(void)
