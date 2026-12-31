@@ -534,5 +534,31 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
+    def test_plus_and_minus_zoom_the_waveform(self):
+        pid, master = self.paused()
+        self.shows(master, rb"zoom x1\D")
+        os.write(master, b"+=")
+        self.shows(master, rb"zoom x4\D")
+        os.write(master, b"\x1bOC" * 8)
+        self.shows(master, rb"00:02 ")
+        os.write(master, b"+" * 9)
+        self.shows(master, rb"zoom x64\D")
+        os.write(master, b"-" * 9)
+        self.shows(master, rb"zoom x1\D")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_click_on_the_zoomed_waveform_seeks_inside_what_is_shown(self):
+        pid, master = self.paused()
+        os.write(master, b"\x1b[1;2C" * 3 + b"+")
+        self.shows(master, rb"zoom x2\D")
+        self.restore(master)
+        # the left edge of the waveform, which shows seconds 15 to 45
+        os.write(master, b"\x1b[<0;3;10M\x1b[<0;3;10m")
+        self.shows(master, rb"00:15 ")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
