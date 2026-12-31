@@ -68,14 +68,17 @@ folder, `.` shows the hidden entries and `Esc` cancels.
 | `Enter` | play the chosen track |
 | `Up`, `Down` | volume up, down (the volume of the player itself, 80% at start) |
 | `m` | mute or unmute (a volume key unmutes too) |
-| `+`, `=`, `-` | zoom in, out on the waveform (1x to 64x, around the play position) |
+| `+`, `=`, `-` | zoom in, out: on the picture of a video (1x to 8x), else on the waveform (1x to 64x, around the play position) |
+| `>`, `<` | zoom in, out on the waveform, also under a video |
+| `w`, `a`, `s`, `d` | move up, left, down, right in the zoomed picture |
+| `0` | show the whole picture |
 
 The keys can be changed in the [configuration](#configuration).
 
 Opening a folder shows its playlist, where the track being played is marked.
 A click on the waveform seeks to the point under the pointer, a click on a
-track of the playlist plays it, and the wheel over the playlist moves the
-choice.
+track of the playlist plays it, the wheel over the playlist moves the
+choice, and the wheel over the picture of a video zooms it.
 
 ## Configuration
 
@@ -95,7 +98,7 @@ a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`,
 `PageUp`, `PageDown`, `Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an action, except
 `quit`; a key cannot be bound to two actions.
 
-The actions are `help`, `quit`, `open`, `pause`, `seek_back`, `seek_forward`, `restart`, `seek_back_long`, `seek_forward_long`, `next`, `previous`, `playlist`, `track_up`, `track_down`, `page_up`, `page_down`, `play_selected`, `volume_up`, `volume_down`, `mute`, `zoom_in`, `zoom_out`.
+The actions are `help`, `quit`, `open`, `pause`, `seek_back`, `seek_forward`, `restart`, `seek_back_long`, `seek_forward_long`, `next`, `previous`, `playlist`, `track_up`, `track_down`, `page_up`, `page_down`, `play_selected`, `volume_up`, `volume_down`, `mute`, `zoom_in`, `zoom_out`, `wave_zoom_in`, `wave_zoom_out`, `pan_up`, `pan_left`, `pan_down`, `pan_right`, `zoom_reset`.
 
 `[theme]` sets the colours (`foreground`, `background`, `bar`, `dark`, `soft`,
 `inactive`, `text`, `green`, `red`, `yellow`, `info`, `green_bright`,
