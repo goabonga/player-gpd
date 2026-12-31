@@ -40,6 +40,14 @@ The sound goes to SDL, or to the ALSA default device when SDL has no
 output. A video plays without sound, and says so, when no audio output
 can be opened; a track without picture is then reported and skipped.
 .PP
+The full screen of a video opens a window on the display of the machine
+the player runs on, even from an ssh session or tmux, while the terminal
+goes on as before; \fBEsc\fR, \fBf\fR or \fBq\fR in the window, or the full screen key
+in the terminal, close it, and it stays open from a video to the next. The
+\fBPLAYER_GPD_DISPLAY\fR environment variable names the display to use (\fB:0\fR
+for X11, \fBwayland\-0\fR for Wayland). Without a display, the terminal shows
+the picture and its progress alone.
+.PP
 An address is read a piece at a time, without waveform. It is given up
 after ten seconds without data, and the connection is made again when it
 drops.
@@ -110,8 +118,9 @@ Move up, left, down, right in the zoomed picture.
 Show the whole picture.
 .TP
 .B f
-Full screen for a video: the picture and its progress alone. Opening the
-dialog leaves it.
+Full screen for a video, in a window of the display or else in the
+terminal; again to leave it. Opening the dialog leaves the full screen of
+the terminal.
 .PP
 Opening a folder shows its playlist, where the track being played is marked.
 A click on the waveform seeks to the point under the pointer, a click on a
@@ -191,6 +200,10 @@ The ALSA device that plays the sound; \fBdefault\fR when unset.
 .TP
 .B PLAYER_GPD_AUDIO
 The default of \fB\-\-audio\fR.
+.TP
+.B PLAYER_GPD_DISPLAY
+The display of the full screen window: \fB:0\fR for X11, \fBwayland\-0\fR
+for Wayland. The display of the machine is found when unset.
 .TP
 .B PLAYER_GPD_GRAPHICS
 The default of \fB\-\-graphics\fR.
