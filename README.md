@@ -47,6 +47,7 @@ folder, `.` shows the hidden entries and `Esc` cancels.
 | `Space` | pause or resume; play again a track that ended |
 | `Left`, `Right` | seek 1 second back, forward |
 | `Home` | restart the track |
+| `Shift+Left`, `Shift+Right` | seek 10 seconds back, forward |
 
 The keys can be changed in the [configuration](#configuration).
 
@@ -70,7 +71,7 @@ a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`,
 `PageUp`, `PageDown`, `Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an action, except
 `quit`; a key cannot be bound to two actions.
 
-The actions are `help`, `quit`, `open`, `pause`, `seek_back`, `seek_forward`, `restart`.
+The actions are `help`, `quit`, `open`, `pause`, `seek_back`, `seek_forward`, `restart`, `seek_back_long`, `seek_forward_long`.
 
 `[theme]` sets the colours (`foreground`, `background`, `bar`, `dark`, `soft`,
 `inactive`, `text`, `green`, `red`, `yellow`, `info`, `green_bright`,
