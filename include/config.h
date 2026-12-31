@@ -41,6 +41,7 @@ typedef enum player_gpd_action {
 	PLAYER_GPD_ACT_PAN_DOWN,
 	PLAYER_GPD_ACT_PAN_RIGHT,
 	PLAYER_GPD_ACT_ZOOM_RESET,
+	PLAYER_GPD_ACT_FULLSCREEN,
 	PLAYER_GPD_ACT_COUNT
 } player_gpd_action;
 

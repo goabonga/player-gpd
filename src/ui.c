@@ -89,6 +89,7 @@ typedef struct player {
 	int video_zoom;	    /* the same under a picture */
 	int view_level;	    /* index in view_zoom of the magnified picture */
 	int view_x, view_y; /* centre of the part of the picture shown */
+	bool fullscreen;    /* the picture alone, when there is one */
 } player;
 
 static volatile sig_atomic_t stop_requested;
@@ -493,10 +494,17 @@ static void normalise(float *shape)
 	}
 }
 
+/* Whether the picture has the screen for itself. */
+static bool is_full(const player *p)
+{
+	return p->fullscreen && p->video && LINES >= MIN_LINES &&
+	       COLS >= MIN_COLS;
+}
+
 /* Columns of the playlist panel, 0 when it is hidden. */
 static int pane_width(const player *p)
 {
-	if (!p->pane)
+	if (!p->pane || is_full(p))
 		return 0;
 	return COLS >= PANE_MIN_COLS ? PANE_WIDTH : COLS / 2;
 }
@@ -541,6 +549,14 @@ static layout make_layout(const player *p)
 {
 	layout l;
 
+	if (is_full(p)) {
+		/* every row but the last, which keeps the progress */
+		l = (layout){.frame_h = LINES,
+			     .video_h = LINES - 1,
+			     .video_w = COLS,
+			     .progress_y = LINES - 1};
+		return l;
+	}
 	l.video_x = 2;
 	l.video_w = COLS - pane_width(p) - 4;
 	l.frame_y = 1;
@@ -744,19 +760,26 @@ static void draw(player *p)
 		    p->message_error ? CTUI_TONE_BAD : CTUI_TONE_INFO, false};
 	ctui_style_begin(&p->config->style);
 	erase();
-	if (LINES > 0) {
-		ctui_tabbar_draw(0, &bar);
-		draw_brand(unicode ? BRAND_UNICODE : BRAND_ASCII);
+	if (is_full(p)) {
+		/* nothing but the picture and its progress under it */
+		draw_progress(LINES - 1, 0, COLS,
+			      player_gpd_audio_position(p->audio),
+			      player_gpd_audio_info(p->audio)->duration);
+	} else {
+		if (LINES > 0) {
+			ctui_tabbar_draw(0, &bar);
+			draw_brand(unicode ? BRAND_UNICODE : BRAND_ASCII);
+		}
+		if (LINES >= MIN_LINES && COLS >= MIN_COLS) {
+			draw_main(p);
+			draw_pane(p);
+		} else if (LINES > 2) {
+			ctui_put(1, 0, COLS, "Resize the terminal",
+				 ctui_attr(CTUI_PAIR_BODY, false));
+		}
+		if (LINES > 1)
+			ctui_statusbar_draw(LINES - 1, left, count, right, 1);
 	}
-	if (LINES >= MIN_LINES && COLS >= MIN_COLS) {
-		draw_main(p);
-		draw_pane(p);
-	} else if (LINES > 2) {
-		ctui_put(1, 0, COLS, "Resize the terminal",
-			 ctui_attr(CTUI_PAIR_BODY, false));
-	}
-	if (LINES > 1)
-		ctui_statusbar_draw(LINES - 1, left, count, right, 1);
 	player_gpd_open_draw(&p->open);
 	player_gpd_help_draw(&p->help);
 	ctui_style_end();
@@ -770,8 +793,25 @@ static void draw(player *p)
 
 /* ---- input ------------------------------------------------------------ */
 
+/* The picture lives outside curses: leaving or entering the full screen
+ * repaints everything, so that nothing of the other layout stays behind. */
+static void set_fullscreen(player *p, bool on)
+{
+	if (p->fullscreen == on)
+		return;
+	p->fullscreen = on;
+	repaint(p);
+}
+
+static void toggle_fullscreen(player *p)
+{
+	if (p->video)
+		set_fullscreen(p, !p->fullscreen);
+}
+
 static void show_open(player *p)
 {
+	set_fullscreen(p, false); /* the dialog needs the screen */
 	if (!player_gpd_open_show(&p->open))
 		say(p, true, "%s", "cannot browse files");
 }
@@ -790,7 +830,7 @@ static void click(player *p, int y, int x)
 	layout l = make_layout(p);
 	int pane = pane_width(p), left = 2, width = COLS - pane - 4;
 
-	if (LINES < MIN_LINES || COLS < MIN_COLS)
+	if (LINES < MIN_LINES || COLS < MIN_COLS || is_full(p))
 		return;
 	if (pane && x >= COLS - pane) {
 		int hit =
@@ -957,6 +997,9 @@ static bool handle(player *p, int key)
 		break;
 	case PLAYER_GPD_ACT_ZOOM_RESET:
 		reset_view(p);
+		break;
+	case PLAYER_GPD_ACT_FULLSCREEN:
+		toggle_fullscreen(p);
 		break;
 	default:
 		break;

@@ -50,6 +50,7 @@ static const action_spec actions[PLAYER_GPD_ACT_COUNT] = {
     [PLAYER_GPD_ACT_PAN_DOWN] = {"pan_down", {"s"}},
     [PLAYER_GPD_ACT_PAN_RIGHT] = {"pan_right", {"d"}},
     [PLAYER_GPD_ACT_ZOOM_RESET] = {"zoom_reset", {"0"}},
+    [PLAYER_GPD_ACT_FULLSCREEN] = {"fullscreen", {"f"}},
 };
 
 static int normalize(int key)

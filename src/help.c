@@ -47,6 +47,7 @@ static const help_line view_lines[] = {
     {PLAYER_GPD_ACT_PAN_DOWN, "Move down in the zoomed picture"},
     {PLAYER_GPD_ACT_PAN_RIGHT, "Move right in the zoomed picture"},
     {PLAYER_GPD_ACT_ZOOM_RESET, "Show the whole picture"},
+    {PLAYER_GPD_ACT_FULLSCREEN, "Full screen for a video"},
 };
 
 static ctui_help_entry general[3];
