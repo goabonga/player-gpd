@@ -403,5 +403,15 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
+    def test_the_shifted_arrows_seek_by_ten_seconds(self):
+        pid, master = self.paused()
+        os.write(master, b"\x1b[1;2C" * 3)
+        self.shows(master, rb"00:30 ")
+        os.write(master, b"\x1b[1;2D")
+        self.shows(master, rb"00:20 ")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
