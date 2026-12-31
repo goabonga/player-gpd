@@ -9,6 +9,8 @@ seek_forward = ["Right"]
 restart = ["Home"]
 seek_back_long = ["Shift+Left"]
 seek_forward_long = ["Shift+Right"]
+next = ["n"]
+previous = ["b"]
 
 # xterm-256 indexes (-1 = terminal default), names or #RRGGBB strings
 [theme]
