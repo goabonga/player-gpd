@@ -35,8 +35,9 @@
 #define TICK_MS 100 /* how long a key is waited for */
 #define KEYS_PER_TURN 64
 #define MESSAGE_SECONDS 5
-#define SEEK_STEP 1.0  /* seconds of a seek key */
+#define SEEK_STEP 1.0  /* seconds of a seek key, halved by each zoom level */
 #define SEEK_LONG 10.0 /* seconds of a long seek key */
+#define ZOOM_MAX 6     /* the waveform zooms from 1x to 64x */
 #define VOLUME_START 0.8f
 #define VOLUME_STEP 0.05f
 #define RESTART_AFTER 3.0 /* seconds played before previous restarts */
@@ -68,6 +69,7 @@ typedef struct player {
 	size_t item_count;
 	float volume; /* the gain of the player itself, 0 to 1 */
 	bool muted;   /* silent, the volume is kept for the next unmute */
+	int zoom;     /* the waveform shows BUCKETS >> zoom buckets */
 } player;
 
 static volatile sig_atomic_t stop_requested;
@@ -270,6 +272,19 @@ static void change_volume(player *p, float delta)
 		player_gpd_audio_set_volume(p->audio, p->volume);
 }
 
+/* How many times the waveform is magnified. */
+static int zoom_factor(const player *p)
+{
+	return (int)(1u << (unsigned)p->zoom);
+}
+
+static void change_zoom(player *p, int delta)
+{
+	int zoom = p->zoom + delta;
+
+	p->zoom = zoom < 0 ? 0 : zoom > ZOOM_MAX ? ZOOM_MAX : zoom;
+}
+
 static void toggle_mute(player *p)
 {
 	p->muted = !p->muted;
@@ -384,6 +399,19 @@ static size_t play_bucket(double position, double duration)
 	return bucket < BUCKETS ? bucket : BUCKETS - 1;
 }
 
+/* The part of the envelope on screen: the whole track, or a window centred
+ * on the play position when zoomed in. */
+static void wave_window(const player *p, double position, double duration,
+			size_t *offset, size_t *span)
+{
+	size_t head = play_bucket(position, duration);
+
+	*span = BUCKETS >> (unsigned)p->zoom;
+	*offset = head > *span / 2 ? head - *span / 2 : 0;
+	if (*offset > BUCKETS - *span)
+		*offset = BUCKETS - *span;
+}
+
 /* Rows of the main view. Row 0 is the header and the last row the status
  * bar; the frame fills the rows between. */
 typedef struct layout {
@@ -444,6 +472,7 @@ static void draw_waveform(player *p, const layout *l, int x, int width,
 	ctui_waveform_init(&wave, p->shape, BUCKETS,
 			   PLAYER_GPD_ENVELOPE_CHANNELS);
 	wave.filled = true; /* a shape, not a row of thin lines */
+	wave_window(p, position, duration, &wave.offset, &wave.span);
 	if (duration > 0) {
 		wave.show_playhead = true;
 		wave.playhead = play_bucket(position, duration);
@@ -471,11 +500,15 @@ static void draw_levels(const player *p, int y, int x, int width)
 {
 	char line[128];
 
+	char volume[16];
+
 	if (p->muted)
-		snprintf(line, sizeof(line), "volume muted");
+		snprintf(volume, sizeof(volume), "muted");
 	else
-		snprintf(line, sizeof(line), "volume %d%%",
+		snprintf(volume, sizeof(volume), "%d%%",
 			 (int)(p->volume * 100.0f + 0.5f));
+	snprintf(line, sizeof(line), "volume %s   zoom x%d", volume,
+		 zoom_factor(p));
 	ctui_put(y, x, width, line, ctui_attr(CTUI_PAIR_BODY, false));
 }
 
@@ -587,7 +620,7 @@ static void move_choice(player *p, int key)
 }
 
 /* A click on a track of the panel plays it; a click on the waveform seeks
- * to that point of the track. */
+ * to that point of the track, zoomed or not. */
 static void click(player *p, int y, int x)
 {
 	layout l = make_layout();
@@ -607,8 +640,15 @@ static void click(player *p, int y, int x)
 	    y >= l.wave_y + l.wave_h || x < left || x >= left + width)
 		return;
 	double duration = player_gpd_audio_info(p->audio)->duration;
-	if (duration > 0)
-		seek_to(p, duration * (x - left) / width);
+	if (duration > 0) {
+		size_t offset, span;
+
+		wave_window(p, player_gpd_audio_position(p->audio), duration,
+			    &offset, &span);
+		double bucket =
+		    (double)offset + (double)(x - left) * (double)span / width;
+		seek_to(p, duration * bucket / (double)BUCKETS);
+	}
 }
 
 /* The wheel over the panel moves its choice. */
@@ -674,10 +714,10 @@ static bool handle(player *p, int key)
 		toggle_pause(p);
 		break;
 	case PLAYER_GPD_ACT_SEEK_BACK:
-		seek_by(p, -SEEK_STEP);
+		seek_by(p, -SEEK_STEP / zoom_factor(p));
 		break;
 	case PLAYER_GPD_ACT_SEEK_FORWARD:
-		seek_by(p, SEEK_STEP);
+		seek_by(p, SEEK_STEP / zoom_factor(p));
 		break;
 	case PLAYER_GPD_ACT_RESTART:
 		seek_by(p, -1e9);
@@ -721,6 +761,12 @@ static bool handle(player *p, int key)
 		break;
 	case PLAYER_GPD_ACT_MUTE:
 		toggle_mute(p);
+		break;
+	case PLAYER_GPD_ACT_ZOOM_IN:
+		change_zoom(p, 1);
+		break;
+	case PLAYER_GPD_ACT_ZOOM_OUT:
+		change_zoom(p, -1);
 		break;
 	default:
 		break;

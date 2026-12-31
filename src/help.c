@@ -37,13 +37,20 @@ static const help_line playlist_lines[] = {
     {PLAYER_GPD_ACT_PLAY_SELECTED, "Play the chosen track"},
 };
 
+static const help_line view_lines[] = {
+    {PLAYER_GPD_ACT_ZOOM_IN, "Zoom in"},
+    {PLAYER_GPD_ACT_ZOOM_OUT, "Zoom out"},
+};
+
 static ctui_help_entry general[3];
 static ctui_help_entry playback[COUNT(playback_lines)];
 static ctui_help_entry playlist[COUNT(playlist_lines)];
+static ctui_help_entry view[COUNT(view_lines)];
 static const ctui_help_group groups[] = {
     {"General", general, COUNT(general)},
     {"Playback", playback, COUNT(playback)},
     {"Playlist", playlist, COUNT(playlist)},
+    {"View", view, COUNT(view)},
 };
 
 /* The bound configuration, or the defaults. */
@@ -80,6 +87,7 @@ void player_gpd_help_open(player_gpd_help *help)
 	    (ctui_help_entry){c->bindings[PLAYER_GPD_ACT_QUIT].label, "Quit"};
 	fill(playback, playback_lines, COUNT(playback_lines), c);
 	fill(playlist, playlist_lines, COUNT(playlist_lines), c);
+	fill(view, view_lines, COUNT(view_lines), c);
 	ctui_helpview_init(&help->view, groups, COUNT(groups));
 	help->view.title = "Keyboard shortcuts";
 	help->open = true;
