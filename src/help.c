@@ -25,6 +25,7 @@ static const help_line playback_lines[] = {
     {PLAYER_GPD_ACT_PREVIOUS, "Previous track, or restart the track"},
     {PLAYER_GPD_ACT_VOLUME_UP, "Volume up"},
     {PLAYER_GPD_ACT_VOLUME_DOWN, "Volume down"},
+    {PLAYER_GPD_ACT_MUTE, "Mute or unmute"},
 };
 
 static const help_line playlist_lines[] = {

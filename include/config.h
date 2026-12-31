@@ -31,6 +31,7 @@ typedef enum player_gpd_action {
 	PLAYER_GPD_ACT_PLAY_SELECTED,
 	PLAYER_GPD_ACT_VOLUME_UP,
 	PLAYER_GPD_ACT_VOLUME_DOWN,
+	PLAYER_GPD_ACT_MUTE,
 	PLAYER_GPD_ACT_COUNT
 } player_gpd_action;
 

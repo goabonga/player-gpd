@@ -67,6 +67,7 @@ typedef struct player {
 	char **labels;
 	size_t item_count;
 	float volume; /* the gain of the player itself, 0 to 1 */
+	bool muted;   /* silent, the volume is kept for the next unmute */
 } player;
 
 static volatile sig_atomic_t stop_requested;
@@ -208,7 +209,7 @@ static bool play_current(player *p)
 		rebuild_list(p);
 		return false;
 	}
-	player_gpd_audio_set_volume(p->audio, p->volume);
+	player_gpd_audio_set_volume(p->audio, p->muted ? 0.0f : p->volume);
 	p->envelope = player_gpd_envelope_start(path, BUCKETS);
 	player_gpd_audio_set_paused(p->audio, false);
 	rebuild_list(p);
@@ -259,6 +260,7 @@ static bool open_path(player *p, const char *path)
 
 static void change_volume(player *p, float delta)
 {
+	p->muted = false; /* changing the volume is hearing it */
 	p->volume += delta;
 	if (p->volume < 0.0f)
 		p->volume = 0.0f;
@@ -266,6 +268,14 @@ static void change_volume(player *p, float delta)
 		p->volume = 1.0f;
 	if (p->audio)
 		player_gpd_audio_set_volume(p->audio, p->volume);
+}
+
+static void toggle_mute(player *p)
+{
+	p->muted = !p->muted;
+	if (p->audio)
+		player_gpd_audio_set_volume(p->audio,
+					    p->muted ? 0.0f : p->volume);
 }
 
 static void next_track(player *p)
@@ -461,8 +471,11 @@ static void draw_levels(const player *p, int y, int x, int width)
 {
 	char line[128];
 
-	snprintf(line, sizeof(line), "volume %d%%",
-		 (int)(p->volume * 100.0f + 0.5f));
+	if (p->muted)
+		snprintf(line, sizeof(line), "volume muted");
+	else
+		snprintf(line, sizeof(line), "volume %d%%",
+			 (int)(p->volume * 100.0f + 0.5f));
 	ctui_put(y, x, width, line, ctui_attr(CTUI_PAIR_BODY, false));
 }
 
@@ -705,6 +718,9 @@ static bool handle(player *p, int key)
 		break;
 	case PLAYER_GPD_ACT_VOLUME_DOWN:
 		change_volume(p, -VOLUME_STEP);
+		break;
+	case PLAYER_GPD_ACT_MUTE:
+		toggle_mute(p);
 		break;
 	default:
 		break;

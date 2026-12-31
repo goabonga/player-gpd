@@ -40,6 +40,7 @@ static const action_spec actions[PLAYER_GPD_ACT_COUNT] = {
     [PLAYER_GPD_ACT_PLAY_SELECTED] = {"play_selected", {"Enter"}},
     [PLAYER_GPD_ACT_VOLUME_UP] = {"volume_up", {"Up"}},
     [PLAYER_GPD_ACT_VOLUME_DOWN] = {"volume_down", {"Down"}},
+    [PLAYER_GPD_ACT_MUTE] = {"mute", {"m"}},
 };
 
 static int normalize(int key)
