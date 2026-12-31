@@ -67,6 +67,8 @@ int player_gpd_config_key(const char *name)
 	    {"Space", ' '},
 	    {"Left", KEY_LEFT},
 	    {"Right", KEY_RIGHT},
+	    {"Shift+Left", KEY_SLEFT},
+	    {"Shift+Right", KEY_SRIGHT},
 	    {"Up", KEY_UP},
 	    {"Down", KEY_DOWN},
 	    {"Home", KEY_HOME},

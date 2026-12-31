@@ -49,7 +49,8 @@ bool player_gpd_config_load(player_gpd_config *config, char *error, size_t cap);
 player_gpd_action player_gpd_config_action(const player_gpd_config *config,
 					   int key);
 
-/* The key code of a shortcut name ("Ctrl+Q", "F1", "PageUp", "q"), or -1. */
+/* The key code of a shortcut name ("Ctrl+Q", "F1", "PageUp", "Shift+Left",
+ * "q"), or -1. */
 int player_gpd_config_key(const char *name);
 
 /* Installs the palette and the colours; call after newterm(). */
