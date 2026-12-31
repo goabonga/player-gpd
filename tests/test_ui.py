@@ -10,6 +10,8 @@ import os
 import pty
 import re
 import select
+import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -24,6 +26,61 @@ BINARY = os.path.abspath(sys.argv.pop(1)) if len(sys.argv) > 1 else "build/playe
 
 # What a picture is drawn with: a sixel or kitty image, or true colour cells.
 PICTURE = rb"\x1bP|\x1b_G|[34]8;2;\d+;\d+;\d+"
+
+
+class Daemon:
+    """Stands for bluetooth-daemon on its control socket.
+
+    It sends the snapshots of its state a test asks for: the button pressed
+    last on a headset and the count of the presses so far.
+    """
+
+    def __init__(self):
+        # A socket address is short: not under a long TMPDIR.
+        self.folder = tempfile.mkdtemp(prefix="pgd-", dir="/tmp")
+        self.client, self.button, self.presses = None, None, 0
+        self.listen()
+
+    def listen(self):
+        self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.server.bind(os.path.join(self.folder, "bluetooth.sock"))
+        self.server.listen(4)
+
+    def accept(self, timeout=10):
+        """Wait for the player and tell it the state; False if none came."""
+        self.server.settimeout(timeout)
+        try:
+            self.client, _ = self.server.accept()
+        except socket.timeout:
+            return False
+        self.tell()
+        return True
+
+    def tell(self):
+        text = ("state\t0\t1\t1\t0\t0\t0\t0\n"
+                "device\t01020304050600\t7\t0\tHeadset\n"
+                "audio\t01020304050600\tstreaming\t50\tHeadset\n")
+        if self.presses:
+            text += f"button\t01020304050600\t{self.button}\t{self.presses}\n"
+        self.client.sendall((text + "end\n").encode())
+
+    def press(self, button):
+        self.button, self.presses = button, self.presses + 1
+        self.tell()
+
+    def leave(self):
+        """Go away, as when the service is stopped."""
+        if self.client:
+            self.client.close()
+            self.client = None
+        self.server.close()
+        os.unlink(os.path.join(self.folder, "bluetooth.sock"))
+
+    def close(self):
+        if self.client:
+            self.client.close()
+        self.server.close()
+        shutil.rmtree(self.folder, ignore_errors=True)
 
 
 class UiTests(unittest.TestCase):
@@ -96,7 +153,9 @@ class UiTests(unittest.TestCase):
             # The dialogs start in the music folder; no sound card is needed.
             env = dict(os.environ, TERM="xterm-256color", LC_ALL=locale,
                        XDG_CONFIG_HOME=self.home.name, HOME=self.music,
-                       SDL_AUDIODRIVER="dummy", SDL_VIDEODRIVER="none-such")
+                       SDL_AUDIODRIVER="dummy", SDL_VIDEODRIVER="none-such",
+                       # No Bluetooth daemon of the machine is followed.
+                       BLUETOOTH_RUNTIME_DIR=self.home.name)
             env.update(more)
             os.execve(BINARY, [BINARY, *args], env)
         self.addCleanup(self.reap, pid, master)
@@ -879,6 +938,219 @@ class UiTests(unittest.TestCase):
         self.assertNotIn(b"display", data)
         os.write(master, b"f")
         self.shows(master, rb"Now playing")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def daemon(self):
+        """A daemon that tells about the buttons of a headset."""
+        daemon = Daemon()
+        self.addCleanup(daemon.close)
+        return daemon
+
+    def followed(self, daemon, args, **more):
+        """The interface playing, following the buttons the daemon tells."""
+        pid, master = self.spawn(args=args,
+                                 BLUETOOTH_RUNTIME_DIR=daemon.folder, **more)
+        self.state(master, b"playing")
+        self.assertTrue(daemon.accept())
+        self.shows(master, rb"Bluetooth buttons: followed")
+        return pid, master
+
+    def test_the_play_and_pause_buttons_pause_and_resume(self):
+        daemon = self.daemon()
+        pid, master = self.followed(daemon, [self.tone("tone.wav", seconds=60)])
+        daemon.press("pause")
+        self.state(master, b"paused")
+        daemon.press("play")
+        self.state(master, b"playing")
+        # A headset sends one or the other from what it believes.
+        daemon.press("play")
+        self.state(master, b"paused")
+        daemon.press("pause")
+        self.state(master, b"playing")
+        daemon.press("stop")
+        self.state(master, b"paused")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_track_buttons_move_between_the_tracks(self):
+        daemon = self.daemon()
+        for name in ("1-first", "2-second", "3-third"):
+            self.tone(f"album/{name}.wav", seconds=30)
+        pid, master = self.followed(daemon, [os.path.join(self.music, "album")])
+        daemon.press("next")
+        self.shows(master, rb"> 2-second\.wav")
+        daemon.press("next")
+        self.shows(master, rb"> 3-third\.wav")
+        daemon.press("previous")
+        self.shows(master, rb"> 2-second\.wav")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_wind_buttons_seek_by_ten_seconds(self):
+        daemon = self.daemon()
+        pid, master = self.followed(daemon, [self.tone("tone.wav", seconds=60)])
+        daemon.press("pause")
+        self.state(master, b"paused")
+        for _ in range(3):
+            daemon.press("forward")
+        self.shows(master, rb"00:3\d ")
+        daemon.press("rewind")
+        self.shows(master, rb"00:2\d ")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_volume_buttons_set_the_volume(self):
+        daemon = self.daemon()
+        pid, master = self.followed(daemon, [self.tone("tone.wav", seconds=60)])
+        self.shows(master, rb"volume 80%")
+        daemon.press("volume_up")
+        daemon.press("volume_up")
+        self.shows(master, rb"volume 90%")
+        daemon.press("volume_down")
+        self.shows(master, rb"volume 85%")
+        daemon.press("mute")
+        self.shows(master, rb"volume muted")
+        daemon.press("mute")
+        self.shows(master, rb"volume 85%")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_what_was_pressed_before_is_not_played_back(self):
+        daemon = self.daemon()
+        daemon.button, daemon.presses = "pause", 12
+        pid, master = self.followed(daemon, [self.tone("tone.wav", seconds=60)])
+        self.assertTrue(self.still_running(pid, master, delay=0.5))
+        self.state(master, b"playing")
+        daemon.tell()  # the same state again
+        self.assertTrue(self.still_running(pid, master, delay=0.5))
+        self.state(master, b"playing")
+        daemon.press("pause")
+        self.state(master, b"paused")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_button_acts_while_the_shortcuts_are_shown(self):
+        daemon = self.daemon()
+        pid, master = self.followed(daemon, [self.tone("tone.wav", seconds=60)])
+        os.write(master, b"\x1bOP")
+        self.shows(master, rb"Keyboard shortcuts")
+        daemon.press("pause")
+        self.still_running(pid, master)
+        os.write(master, b"\x1b")
+        self.state(master, b"paused")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_configuration_gives_the_buttons_their_actions(self):
+        self.configure('[remote]\nplay = "mute"\nnext = ""\n'
+                       'previous = "seek_forward_long"\n')
+        daemon = self.daemon()
+        for name in ("1-first", "2-second"):
+            self.tone(f"album/{name}.wav", seconds=60)
+        pid, master = self.followed(daemon, [os.path.join(self.music, "album")])
+        daemon.press("play")
+        self.shows(master, rb"volume muted")
+        daemon.press("next")  # no action
+        daemon.press("previous")
+        data = self.shows(master, rb"00:1\d ")
+        self.assertIn(b"> 1-first.wav", data)
+        self.state(master, b"playing")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_configuration_turns_the_buttons_off(self):
+        self.configure("[remote]\nenabled = false\n")
+        daemon = self.daemon()
+        pid, master = self.spawn(rows=50, columns=100,
+                                 args=[self.tone("tone.wav", seconds=60)],
+                                 BLUETOOTH_RUNTIME_DIR=daemon.folder)
+        self.state(master, b"playing")
+        self.assertFalse(daemon.accept(timeout=3))
+        os.write(master, b"\x1bOP")
+        data = self.shows(master, rb"Bluetooth buttons \(off\)")
+        self.assertNotIn(b"volume_up", data)
+        os.write(master, b"\x1b")
+        time.sleep(0.2)  # past the escape delay
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_shortcuts_list_the_buttons_that_are_followed(self):
+        self.configure('[remote]\nstop = ""\nrewind = "restart"\n')
+        daemon = self.daemon()
+        pid, master = self.followed(daemon,
+                                    [self.tone("tone.wav", seconds=60)],
+                                    rows=50, columns=100)
+        os.write(master, b"\x1bOP")
+        # The last line of the dialog: the others were drawn before it.
+        data = self.shows(master, rb"mute(\x1b[^ ]*)? +Mute or unmute")
+        text = re.sub(rb"\x1b(\[[0-9;?]*[A-Za-z]|\(B)", b"", data)
+        self.assertIn(b"Bluetooth buttons (followed)", text)
+        for line in (rb"play +Pause or resume", rb"pause +Pause or resume",
+                     rb"next +Next track", rb"rewind +Restart the track",
+                     rb"volume_up +Volume up"):
+            self.assertRegex(text, line)
+        self.assertNotRegex(text, rb"stop +Pause or resume")
+        os.write(master, b"\x1b")
+        time.sleep(0.2)  # past the escape delay
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_without_a_daemon_the_player_plays_and_says_it_waits(self):
+        pid, master = self.spawn(rows=50, columns=100,
+                                 args=[self.tone("tone.wav", seconds=60)])
+        data = self.state(master, b"playing")
+        self.assertNotIn(b"Bluetooth", data)
+        os.write(master, b" ")
+        self.assertNotIn(b"Bluetooth", self.state(master, b"paused"))
+        os.write(master, b"\x1bOP")
+        self.shows(master, rb"Bluetooth buttons \(no daemon\)")
+        os.write(master, b"\x1b")
+        time.sleep(0.2)  # past the escape delay
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_daemon_that_starts_later_is_followed(self):
+        daemon = self.daemon()
+        daemon.leave()
+        pid, master = self.spawn(args=[self.tone("tone.wav", seconds=60)],
+                                 BLUETOOTH_RUNTIME_DIR=daemon.folder)
+        self.state(master, b"playing")
+        daemon.listen()
+        self.assertTrue(daemon.accept())
+        self.shows(master, rb"Bluetooth buttons: followed")
+        daemon.press("pause")
+        self.state(master, b"paused")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_daemon_that_goes_away_is_said_and_followed_again(self):
+        daemon = self.daemon()
+        pid, master = self.followed(daemon, [self.tone("tone.wav", seconds=60)])
+        daemon.leave()
+        self.shows(master, rb"Bluetooth buttons: bluetooth-daemon is gone")
+        # the keys go on as before
+        os.write(master, b" ")
+        self.state(master, b"paused")
+        # a daemon that starts again counts from one
+        daemon.presses = 0
+        daemon.listen()
+        self.assertTrue(daemon.accept())
+        self.shows(master, rb"Bluetooth buttons: followed")
+        daemon.press("play")
+        self.state(master, b"playing")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_problem_is_not_hidden_by_the_daemon_that_comes(self):
+        daemon = self.daemon()
+        pid, master = self.spawn(args=[os.path.join(self.music, "none.wav")],
+                                 BLUETOOTH_RUNTIME_DIR=daemon.folder)
+        self.shows(master, rb"cannot open")
+        self.assertTrue(daemon.accept())
+        self.assertTrue(self.still_running(pid, master, delay=0.5))
+        data = self.shows(master, rb"cannot open")
+        self.assertNotIn(b"Bluetooth", data)
         os.write(master, b"q")
         self.assertEqual(self.wait_exit(pid, master), 0)
 

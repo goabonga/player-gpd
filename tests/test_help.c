@@ -214,6 +214,73 @@ static void test_closed_dialog_ignores_events(void)
 	CHECK(!help.open);
 }
 
+/* The group of the buttons of the Bluetooth devices, the last one. */
+static const ctui_help_group *buttons_group(const player_gpd_help *help)
+{
+	return &help->view.groups[help->view.group_count - 1];
+}
+
+static void test_bluetooth_buttons(void)
+{
+	static player_gpd_config config;
+	player_gpd_help help;
+
+	/* Off unless told: the title says so and no button is listed. */
+	player_gpd_help_open(&help);
+	CHECK(strcmp(buttons_group(&help)->title, "Bluetooth buttons (off)") ==
+	      0);
+	CHECK(buttons_group(&help)->count == 0);
+
+	/* Followed: each button with what its action does. */
+	player_gpd_help_set_remote(PLAYER_GPD_HELP_REMOTE_FOLLOWED);
+	player_gpd_help_open(&help);
+	CHECK(strcmp(buttons_group(&help)->title,
+		     "Bluetooth buttons (followed)") == 0);
+	CHECK(buttons_group(&help)->count == PLAYER_GPD_BUTTON_COUNT);
+	CHECK(strcmp(buttons_group(&help)->entries[0].keys, "play") == 0);
+	CHECK(strcmp(buttons_group(&help)->entries[0].description,
+		     "Pause or resume") == 0);
+	CHECK(
+	    strcmp(keys_of(&help, "Bluetooth buttons (followed)", "Next track"),
+		   "next") == 0);
+	CHECK(strcmp(keys_of(&help, "Bluetooth buttons (followed)",
+			     "Seek 10 seconds back"),
+		     "rewind") == 0);
+	CHECK(strcmp(
+		  keys_of(&help, "Bluetooth buttons (followed)", "Volume down"),
+		  "volume_down") == 0);
+	CHECK(strcmp(keys_of(&help, "Bluetooth buttons (followed)",
+			     "Mute or unmute"),
+		     "mute") == 0);
+
+	/* Waiting for the daemon: the buttons are listed all the same. */
+	player_gpd_help_set_remote(PLAYER_GPD_HELP_REMOTE_WAITING);
+	player_gpd_help_open(&help);
+	CHECK(strcmp(buttons_group(&help)->title,
+		     "Bluetooth buttons (no daemon)") == 0);
+	CHECK(buttons_group(&help)->count == PLAYER_GPD_BUTTON_COUNT);
+
+	/* The configuration gives the actions; a button without one is not
+	 * listed. */
+	player_gpd_config_default(&config);
+	config.remote.buttons[PLAYER_GPD_BUTTON_PLAY] = PLAYER_GPD_ACT_RESTART;
+	config.remote.buttons[PLAYER_GPD_BUTTON_STOP] = PLAYER_GPD_ACT_COUNT;
+	player_gpd_help_bind(&config);
+	player_gpd_help_open(&help);
+	CHECK(buttons_group(&help)->count == PLAYER_GPD_BUTTON_COUNT - 1);
+	CHECK(strcmp(keys_of(&help, "Bluetooth buttons (no daemon)",
+			     "Restart the track"),
+		     "play") == 0);
+	CHECK(strcmp(keys_of(&help, "Bluetooth buttons (no daemon)",
+			     "Pause or resume"),
+		     "pause") == 0);
+
+	player_gpd_help_bind(NULL);
+	player_gpd_help_set_remote(PLAYER_GPD_HELP_REMOTE_OFF);
+	player_gpd_help_open(&help);
+	CHECK(buttons_group(&help)->count == 0);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc == 4 && strcmp(argv[1], "--close") == 0) {
@@ -233,6 +300,7 @@ int main(int argc, char **argv)
 	test_bound_shortcuts();
 	test_playback_shortcuts();
 	test_closed_dialog_ignores_events();
+	test_bluetooth_buttons();
 	if (failures) {
 		fprintf(stderr, "%d check(s) failed\n", failures);
 		return 1;
