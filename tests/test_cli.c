@@ -22,6 +22,7 @@ static int failures;
 
 typedef struct run {
 	int status;
+	player_gpd_options options;
 	char out[4096], err[4096];
 } run;
 
@@ -38,7 +39,6 @@ static void slurp(FILE *f, char *buf, size_t cap)
 static run cli(int argc, const char *const *args)
 {
 	run r;
-	player_gpd_options options;
 	char *argv[8];
 	FILE *out = tmpfile(), *err = tmpfile();
 
@@ -49,7 +49,7 @@ static run cli(int argc, const char *const *args)
 	for (int i = 0; i < argc; i++)
 		argv[i] = (char *)args[i];
 	argv[argc] = NULL;
-	r.status = player_gpd_cli(argc, argv, &options, out, err);
+	r.status = player_gpd_cli(argc, argv, &r.options, out, err);
 	slurp(out, r.out, sizeof(r.out));
 	slurp(err, r.err, sizeof(r.err));
 	return r;
@@ -71,8 +71,24 @@ static void test_interface(void)
 	run r = cli(1, args);
 
 	CHECK(r.status == -1);
+	CHECK(r.options.path == NULL);
 	CHECK(r.out[0] == '\0');
 	CHECK(r.err[0] == '\0');
+}
+
+static void test_path(void)
+{
+	const char *args[] = {"player-gpd", "music/song.flac"};
+	const char *two[] = {"player-gpd", "a.flac", "b.flac"};
+	run r = cli(2, args);
+
+	CHECK(r.status == -1);
+	CHECK(r.options.path && !strcmp(r.options.path, "music/song.flac"));
+	CHECK(r.out[0] == '\0');
+	CHECK(r.err[0] == '\0');
+	r = cli(3, two);
+	CHECK(r.status == 2);
+	CHECK(strncmp(r.err, "Usage: player-gpd", 17) == 0);
 }
 
 static void test_help(void)
@@ -81,7 +97,7 @@ static void test_help(void)
 	run r = cli(2, args);
 
 	CHECK(r.status == 0);
-	CHECK(strncmp(r.out, "Usage: player-gpd", 17) == 0);
+	CHECK(strncmp(r.out, "Usage: player-gpd [PATH]", 24) == 0);
 	CHECK(r.err[0] == '\0');
 }
 
@@ -156,6 +172,7 @@ int main(void)
 {
 	test_version();
 	test_interface();
+	test_path();
 	test_help();
 	test_dump_config();
 	test_check_config();

@@ -50,7 +50,7 @@ class UiTests(unittest.TestCase):
         with open(os.path.join(folder, "config.toml"), "w") as f:
             f.write(text)
 
-    def spawn(self, rows=24, columns=80, locale="C.UTF-8"):
+    def spawn(self, rows=24, columns=80, locale="C.UTF-8", args=()):
         self.rows, self.columns = rows, columns
         pid, master = pty.fork()
         if pid == 0:
@@ -59,7 +59,7 @@ class UiTests(unittest.TestCase):
             env = dict(os.environ, TERM="xterm-256color", LC_ALL=locale,
                        XDG_CONFIG_HOME=self.home.name, HOME=self.music,
                        SDL_AUDIODRIVER="dummy")
-            os.execve(BINARY, [BINARY], env)
+            os.execve(BINARY, [BINARY, *args], env)
         self.addCleanup(self.reap, pid, master)
         return pid, master
 
@@ -310,6 +310,30 @@ class UiTests(unittest.TestCase):
         pid, master = self.spawn()
         self.read_until(master, b"player-gpd")
         os.kill(pid, 15)
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_file_argument_is_played(self):
+        pid, master = self.spawn(args=[self.tone("tone.wav", seconds=1)])
+        data = self.state(master, b"playing")
+        self.assertIn(b"tone.wav", data)
+        self.state(master, b"ended")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_folder_argument_is_played_track_after_track(self):
+        self.tone("album/1-first.wav", seconds=1)
+        self.tone("album/2-second.wav", seconds=1)
+        pid, master = self.spawn(args=[os.path.join(self.music, "album")])
+        self.shows(master, rb"1-first\.wav")
+        self.shows(master, rb"2-second\.wav")
+        self.state(master, b"ended")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_missing_argument_is_reported(self):
+        pid, master = self.spawn(args=["/does/not/exist.wav"])
+        self.shows(master, rb"cannot open /does/not/exist\.wav")
+        os.write(master, b"q")
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
