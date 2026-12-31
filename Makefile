@@ -61,7 +61,8 @@ $(BUILD):
 # Non-PIE keeps the executable outside the ASan shadow range on hardened kernels.
 # Disable them with `make test SANITIZE=` where the platform rejects them.
 TESTS := $(BUILD)/test_audio $(BUILD)/test_cli $(BUILD)/test_config \
-	$(BUILD)/test_decoder $(BUILD)/test_envelope $(BUILD)/test_help
+	$(BUILD)/test_decoder $(BUILD)/test_envelope $(BUILD)/test_help \
+	$(BUILD)/test_playlist
 
 test: $(TESTS) $(BUILD)/player-gpd ## Run the unit, interface and install tests.
 	$(BUILD)/test_audio
@@ -70,6 +71,7 @@ test: $(TESTS) $(BUILD)/player-gpd ## Run the unit, interface and install tests.
 	$(BUILD)/test_decoder
 	$(BUILD)/test_envelope
 	$(BUILD)/test_help
+	$(BUILD)/test_playlist
 	$(PYTHON) tests/test_ui.py $(BUILD)/player-gpd
 	sh tests/test-install.sh
 
@@ -96,6 +98,10 @@ $(BUILD)/test_envelope: tests/test_envelope.c src/envelope.c src/decoder.c $(HEA
 $(BUILD)/test_help: tests/test_help.c src/help.c $(TEST_DEPS) $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
 		$(LDFLAGS) -o $@ tests/test_help.c src/help.c $(TEST_DEPS) $(LDLIBS) $(CXXLIBS)
+
+$(BUILD)/test_playlist: tests/test_playlist.c src/playlist.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
+		$(LDFLAGS) -o $@ tests/test_playlist.c src/playlist.c $(LDLIBS)
 
 format: ## Format the sources with clang-format.
 	clang-format -i $(SOURCES)
