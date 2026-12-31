@@ -127,6 +127,52 @@ Opening a folder shows its playlist, where the track being played is marked.
 A click on the waveform seeks to the point under the pointer, a click on a
 track of the playlist plays it, the wheel over the playlist moves the
 choice, and the wheel over the picture of a video zooms it.
+.SH "BLUETOOTH BUTTONS"
+The playback buttons of the headsets and speakers that bluetooth\-gpd
+connects drive the player.
+bluetooth\-gpd does not use BlueZ, so the player follows its daemon itself:
+it reads the control socket of
+.BR bluetooth\-daemon (8),
+which the users of the group \fBbluetooth\fR can open, and needs a daemon
+that tells about the buttons (the \fBbutton\fR record of its control
+protocol).
+Nothing is sent to the daemon.
+.PP
+Pair and connect the device with
+.BR bluetooth (1).
+The player says when the buttons start being followed and when the daemon
+goes away; it looks for the daemon every two seconds and plays as before
+without it.
+The shortcuts dialog lists the buttons with what each one does, and tells
+whether they are \fBfollowed\fR, waiting for the daemon (\fBno daemon\fR)
+or \fBoff\fR.
+.TP
+.BR play ", " pause ", " stop
+Pause or resume, whichever is sent: a headset sends play or pause from what
+it believes is being played (the \fBpause\fR action).
+.TP
+.BR next ", " previous
+Next track, previous track (the \fBnext\fR and \fBprevious\fR actions).
+.TP
+.BR rewind ", " forward
+Seek 10 seconds back, forward (the \fBseek_back_long\fR and
+\fBseek_forward_long\fR actions).
+.TP
+.BR volume_up ", " volume_down
+Volume up, down (the \fBvolume_up\fR and \fBvolume_down\fR actions).
+.TP
+.B mute
+Mute or unmute (the \fBmute\fR action).
+.PP
+These are the defaults: the \fB[remote]\fR table of the configuration gives
+each button its action.
+A button acts while a dialog is open too.
+What was pressed before the player started is not played back.
+The volume buttons of a device that keeps its own volume, as most headsets
+do, change that volume in bluetooth\-gpd and are not told to the player.
+A remote control that is a keyboard (Bluetooth HID) is not followed this
+way: its keys are those of a keyboard, which \fB[keybindings]\fR binds when
+the terminal passes them on.
 .SH "OPTIONS"
 .TP
 .BI \-\-graphics " MODE"
@@ -178,6 +224,17 @@ An empty list disables an action, except \fBquit\fR; a key cannot be
 bound to two actions.
 The actions are \fBhelp\fR, \fBquit\fR, \fBopen\fR, \fBpause\fR, \fBseek_back\fR, \fBseek_forward\fR, \fBrestart\fR, \fBseek_back_long\fR, \fBseek_forward_long\fR, \fBnext\fR, \fBprevious\fR, \fBplaylist\fR, \fBtrack_up\fR, \fBtrack_down\fR, \fBpage_up\fR, \fBpage_down\fR, \fBplay_selected\fR, \fBvolume_up\fR, \fBvolume_down\fR, \fBmute\fR, \fBzoom_in\fR, \fBzoom_out\fR, \fBwave_zoom_in\fR, \fBwave_zoom_out\fR, \fBpan_up\fR, \fBpan_left\fR, \fBpan_down\fR, \fBpan_right\fR, \fBzoom_reset\fR, \fBfullscreen\fR.
 .TP
+\fB[remote]\fR
+Is about the buttons of the Bluetooth audio devices (see BLUETOOTH BUTTONS).
+\fBenabled = false\fR stops following them.
+Each button (\fBplay\fR, \fBpause\fR, \fBstop\fR, \fBnext\fR,
+\fBprevious\fR, \fBrewind\fR, \fBforward\fR, \fBvolume_up\fR,
+\fBvolume_down\fR, \fBmute\fR) is given the action it asks, among
+\fBpause\fR, \fBseek_back\fR, \fBseek_forward\fR, \fBrestart\fR,
+\fBseek_back_long\fR, \fBseek_forward_long\fR, \fBnext\fR,
+\fBprevious\fR, \fBvolume_up\fR, \fBvolume_down\fR and \fBmute\fR, or
+\fB""\fR for none.
+.TP
 \fB[theme]\fR
 Sets the colours (\fBforeground\fR, \fBbackground\fR, \fBbar\fR,
 \fBdark\fR, \fBsoft\fR, \fBinactive\fR, \fBtext\fR, \fBgreen\fR,
@@ -200,6 +257,10 @@ Invalid command line or environment; the usage or the reason is printed on
 the standard error.
 .SH "ENVIRONMENT"
 .TP
+.B BLUETOOTH_RUNTIME_DIR
+The folder of the control socket of bluetooth\-daemon, as an absolute path;
+\fB/run/bluetooth\fR when unset.
+.TP
 .B PLAYER_GPD_ALSA_DEVICE
 The ALSA device that plays the sound; \fBdefault\fR when unset.
 .TP
@@ -220,6 +281,10 @@ The folder of \fBplayer-gpd/config.toml\fR; \fB~/.config\fR when unset.
 .B ~/.config/player-gpd/config.toml
 The configuration; \fBexamples/config.toml\fR in the sources lists every
 setting with its default value.
+.TP
+.B /run/bluetooth/bluetooth.sock
+The control socket of bluetooth\-daemon, read for the buttons of the
+Bluetooth audio devices.
 .SH "BUGS"
 Report bugs at
 .UR https://github.com/goabonga/player-gpd/issues
