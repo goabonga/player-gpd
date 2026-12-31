@@ -15,6 +15,7 @@ typedef enum player_gpd_action {
 	PLAYER_GPD_ACT_HELP,
 	PLAYER_GPD_ACT_QUIT,
 	PLAYER_GPD_ACT_OPEN,
+	PLAYER_GPD_ACT_PAUSE,
 	PLAYER_GPD_ACT_COUNT
 } player_gpd_action;
 

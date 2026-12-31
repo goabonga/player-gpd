@@ -90,6 +90,23 @@ static void stop_track(player *p)
 	p->audio = NULL;
 }
 
+/* Moves the playback to a second of the track. */
+static void seek_to(player *p, double seconds)
+{
+	player_gpd_audio_seek(p->audio, seconds);
+}
+
+/* Pauses or resumes; a track that ended is played again. */
+static void toggle_pause(player *p)
+{
+	if (!p->audio)
+		return;
+	if (player_gpd_audio_finished(p->audio))
+		seek_to(p, 0);
+	player_gpd_audio_set_paused(p->audio,
+				    !player_gpd_audio_paused(p->audio));
+}
+
 /* Plays the current track of the playlist; on failure says why. */
 static bool play_current(player *p)
 {
@@ -432,6 +449,9 @@ static bool handle(player *p, int key)
 		return false;
 	case PLAYER_GPD_ACT_OPEN:
 		show_open(p);
+		break;
+	case PLAYER_GPD_ACT_PAUSE:
+		toggle_pause(p);
 		break;
 	default:
 		break;
