@@ -36,6 +36,11 @@ void player_gpd_video_close(player_gpd_video *video);
  * an area is set. */
 void player_gpd_video_set_area(player_gpd_video *video, int width, int height);
 
+/* Shows only a part of the picture, magnified: zoom is a percentage (100
+ * shows all of it, 200 half of each side) and x, y the centre of the part,
+ * from 0 to 10000 across the picture. The part is kept inside the picture. */
+void player_gpd_video_set_view(player_gpd_video *video, int zoom, int x, int y);
+
 /* Shows the picture at `seconds` next; call it after the clock was moved. */
 void player_gpd_video_seek(player_gpd_video *video, double seconds);
 

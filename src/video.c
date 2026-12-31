@@ -16,6 +16,8 @@
 #define LATE_SECONDS 0.1   /* a frame later than this is dropped */
 #define POLL_SECONDS 0.005 /* sleep granularity while waiting */
 #define FRAME_SECONDS 0.04 /* guess for a frame that has no duration */
+#define VIEW_WHOLE 100	   /* percent: the whole picture */
+#define VIEW_SPAN 10000	   /* the centre of the view goes from 0 to this */
 
 struct player_gpd_video {
 	pthread_t thread;
@@ -37,9 +39,12 @@ struct player_gpd_video {
 	atomic_bool seek_flag;
 	_Atomic double seek_to;
 	atomic_int area_w, area_h;
+	atomic_int view_zoom;	   /* percent, 100 shows the whole picture */
+	atomic_int view_x, view_y; /* centre of the part shown, of VIEW_SPAN */
 
-	/* thread-owned: size of the published picture */
+	/* thread-owned: size and view of the published picture */
 	int out_w, out_h;
+	int out_zoom, out_x, out_y;
 	uint8_t *work;
 	size_t work_cap;
 
@@ -80,6 +85,60 @@ static bool fit(const player_gpd_video *v, int src_w, int src_h, int *out_w,
 	return true;
 }
 
+static int even(int n)
+{
+	return n - n % 2;
+}
+
+static int clamp(int n, int low, int high)
+{
+	return n < low ? low : n > high ? high : n;
+}
+
+/* A part of a picture, and the view that chose it. */
+typedef struct {
+	int x, y, w, h;
+	int zoom, cx, cy;
+} part;
+
+/* The part of a w x h picture the view shows: even numbers, so that
+ * subsampled colour planes are cut on a sample. */
+static part crop_rect(const player_gpd_video *v, int w, int h)
+{
+	part p;
+
+	p.zoom = atomic_load(&v->view_zoom);
+	p.cx = atomic_load(&v->view_x);
+	p.cy = atomic_load(&v->view_y);
+	p.w = even((int)((long)w * VIEW_WHOLE / p.zoom));
+	p.h = even((int)((long)h * VIEW_WHOLE / p.zoom));
+	if (p.w < 2 || p.h < 2) {
+		p.w = w;
+		p.h = h;
+	}
+	p.x = even(
+	    clamp((int)((long)w * p.cx / VIEW_SPAN) - p.w / 2, 0, w - p.w));
+	p.y = even(
+	    clamp((int)((long)h * p.cy / VIEW_SPAN) - p.h / 2, 0, h - p.h));
+	return p;
+}
+
+/* A reference to the part p of frame, or NULL. */
+static AVFrame *cut(const AVFrame *frame, part p)
+{
+	AVFrame *cropped = av_frame_clone(frame);
+
+	if (!cropped)
+		return NULL;
+	cropped->crop_left = (size_t)p.x;
+	cropped->crop_top = (size_t)p.y;
+	cropped->crop_right = (size_t)(frame->width - p.x - p.w);
+	cropped->crop_bottom = (size_t)(frame->height - p.y - p.h);
+	if (av_frame_apply_cropping(cropped, AV_FRAME_CROP_UNALIGNED) < 0)
+		av_frame_free(&cropped);
+	return cropped;
+}
+
 /* Grows a buffer to bytes bytes; false when out of memory. */
 static bool reserve(uint8_t **buffer, size_t *cap, size_t bytes)
 {
@@ -94,13 +153,10 @@ static bool reserve(uint8_t **buffer, size_t *cap, size_t bytes)
 	return true;
 }
 
-/* Scales frame to the area and publishes it. */
-static void publish(player_gpd_video *v, const AVFrame *frame)
+/* Scales a frame, already cut to the view p, to w x h and publishes it. */
+static void publish_part(player_gpd_video *v, const AVFrame *frame, part p,
+			 int w, int h)
 {
-	int w, h;
-
-	if (!fit(v, frame->width, frame->height, &w, &h))
-		return;
 	v->sws = sws_getCachedContext(v->sws, frame->width, frame->height,
 				      (enum AVPixelFormat)frame->format, w, h,
 				      AV_PIX_FMT_RGB24, SWS_BILINEAR, NULL,
@@ -121,19 +177,43 @@ static void publish(player_gpd_video *v, const AVFrame *frame)
 		v->serial++;
 		v->out_w = w;
 		v->out_h = h;
+		v->out_zoom = p.zoom;
+		v->out_x = p.cx;
+		v->out_y = p.cy;
 	}
 	pthread_mutex_unlock(&v->lock);
 }
 
-/* Scales the picture on screen again when the area changed. */
+/* Scales the part of frame the view shows to the area and publishes it. */
+static void publish(player_gpd_video *v, const AVFrame *frame)
+{
+	part p = crop_rect(v, frame->width, frame->height);
+	int w, h;
+
+	if (!fit(v, p.w, p.h, &w, &h))
+		return;
+	if (p.w == frame->width && p.h == frame->height) {
+		publish_part(v, frame, p, w, h);
+		return;
+	}
+	AVFrame *cropped = cut(frame, p);
+	if (cropped)
+		publish_part(v, cropped, p, w, h);
+	av_frame_free(&cropped);
+}
+
+/* Scales the picture on screen again when the area or the view changed. */
 static void refit(player_gpd_video *v)
 {
 	int w, h;
 
-	if (!v->last->data[0] ||
-	    !fit(v, v->last->width, v->last->height, &w, &h))
+	if (!v->last->data[0])
 		return;
-	if (w != v->out_w || h != v->out_h)
+	part p = crop_rect(v, v->last->width, v->last->height);
+	if (!fit(v, p.w, p.h, &w, &h))
+		return;
+	if (w != v->out_w || h != v->out_h || p.zoom != v->out_zoom ||
+	    p.cx != v->out_x || p.cy != v->out_y)
 		publish(v, v->last);
 }
 
@@ -296,6 +376,12 @@ player_gpd_video *player_gpd_video_open(const char *path,
 	atomic_init(&v->seek_to, 0.0);
 	atomic_init(&v->area_w, 0);
 	atomic_init(&v->area_h, 0);
+	atomic_init(&v->view_zoom, VIEW_WHOLE);
+	atomic_init(&v->view_x, VIEW_SPAN / 2);
+	atomic_init(&v->view_y, VIEW_SPAN / 2);
+	v->out_zoom = VIEW_WHOLE;
+	v->out_x = VIEW_SPAN / 2;
+	v->out_y = VIEW_SPAN / 2;
 	if (!open_stream(v, path) || pthread_mutex_init(&v->lock, NULL) != 0) {
 		release(v);
 		return NULL;
@@ -312,6 +398,13 @@ void player_gpd_video_set_area(player_gpd_video *v, int width, int height)
 {
 	atomic_store(&v->area_w, width);
 	atomic_store(&v->area_h, height);
+}
+
+void player_gpd_video_set_view(player_gpd_video *v, int zoom, int x, int y)
+{
+	atomic_store(&v->view_zoom, zoom < VIEW_WHOLE ? VIEW_WHOLE : zoom);
+	atomic_store(&v->view_x, clamp(x, 0, VIEW_SPAN));
+	atomic_store(&v->view_y, clamp(y, 0, VIEW_SPAN));
 }
 
 void player_gpd_video_seek(player_gpd_video *v, double seconds)
