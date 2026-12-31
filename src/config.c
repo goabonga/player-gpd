@@ -25,6 +25,9 @@ static const action_spec actions[PLAYER_GPD_ACT_COUNT] = {
     [PLAYER_GPD_ACT_QUIT] = {"quit", {"q", "Ctrl+Q"}},
     [PLAYER_GPD_ACT_OPEN] = {"open", {"o"}},
     [PLAYER_GPD_ACT_PAUSE] = {"pause", {"Space"}},
+    [PLAYER_GPD_ACT_SEEK_BACK] = {"seek_back", {"Left"}},
+    [PLAYER_GPD_ACT_SEEK_FORWARD] = {"seek_forward", {"Right"}},
+    [PLAYER_GPD_ACT_RESTART] = {"restart", {"Home"}},
 };
 
 static int normalize(int key)

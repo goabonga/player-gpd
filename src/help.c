@@ -16,6 +16,9 @@ typedef struct help_line {
 static const help_line playback_lines[] = {
     {PLAYER_GPD_ACT_OPEN, "Open a file or a folder"},
     {PLAYER_GPD_ACT_PAUSE, "Pause or resume"},
+    {PLAYER_GPD_ACT_SEEK_BACK, "Seek 1 second back"},
+    {PLAYER_GPD_ACT_SEEK_FORWARD, "Seek 1 second forward"},
+    {PLAYER_GPD_ACT_RESTART, "Restart the track"},
 };
 
 static ctui_help_entry general[3];

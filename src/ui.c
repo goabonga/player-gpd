@@ -34,6 +34,7 @@
 #define TICK_MS 100 /* how long a key is waited for */
 #define KEYS_PER_TURN 64
 #define MESSAGE_SECONDS 5
+#define SEEK_STEP 1.0 /* seconds of a seek key */
 #define MIN_LINES 12
 #define MIN_COLS 40
 #define WAVE_MIN_PEAK 0.005f /* the waveform is raised by 46 dB at most */
@@ -50,6 +51,8 @@ typedef struct player {
 	char message[256];
 	bool message_error;
 	time_t message_until;
+	bool seek_pending; /* keys moved the position: seek at the next tick */
+	double seek_target;
 } player;
 
 static volatile sig_atomic_t stop_requested;
@@ -84,6 +87,7 @@ static void format_time(char *out, size_t size, double seconds)
 
 static void stop_track(player *p)
 {
+	p->seek_pending = false;
 	player_gpd_envelope_free(p->envelope);
 	p->envelope = NULL;
 	player_gpd_audio_close(p->audio);
@@ -93,7 +97,27 @@ static void stop_track(player *p)
 /* Moves the playback to a second of the track. */
 static void seek_to(player *p, double seconds)
 {
+	p->seek_pending = false;
 	player_gpd_audio_seek(p->audio, seconds);
+}
+
+/* Moves the playback by delta seconds. Keys pile up while the screen is
+ * drawn: they are added up, and the seek happens once. */
+static void seek_by(player *p, double delta)
+{
+	if (!p->audio)
+		return;
+	double duration = player_gpd_audio_info(p->audio)->duration;
+	double target =
+	    (p->seek_pending ? p->seek_target
+			     : player_gpd_audio_position(p->audio)) +
+	    delta;
+	if (target < 0)
+		target = 0;
+	if (duration > 0 && target > duration)
+		target = duration;
+	p->seek_target = target;
+	p->seek_pending = true;
 }
 
 /* Pauses or resumes; a track that ended is played again. */
@@ -159,10 +183,12 @@ static bool open_path(player *p, const char *path)
 	return play_from_current(p);
 }
 
-/* What time brings: the message expires, and the track that ended gives way
- * to the next one. */
+/* What time brings: the keys that moved the position take effect, the
+ * message expires, and the track that ended gives way to the next one. */
 static void tick(player *p)
 {
+	if (p->seek_pending && p->audio)
+		seek_to(p, p->seek_target);
 	if (p->message[0] && time(NULL) >= p->message_until)
 		p->message[0] = '\0';
 	if (p->audio && player_gpd_audio_finished(p->audio) &&
@@ -406,18 +432,38 @@ static void show_open(player *p)
 		say(p, true, "%s", "cannot browse files");
 }
 
+/* A click on the waveform seeks to that point of the track. */
+static void click(player *p, int y, int x)
+{
+	layout l = make_layout();
+	int left = 2, width = COLS - 4;
+
+	if (!p->audio || LINES < MIN_LINES || COLS < MIN_COLS || l.wave_h < 3)
+		return;
+	if (y < l.wave_y || y >= l.wave_y + l.wave_h || x < left ||
+	    x >= left + width)
+		return;
+	double duration = player_gpd_audio_info(p->audio)->duration;
+	if (duration > 0)
+		seek_to(p, duration * (x - left) / width);
+}
+
 static void mouse(player *p)
 {
 	MEVENT event;
 
 	/* One KEY_MOUSE can stand for several queued events. */
 	while (getmouse(&event) == OK) {
-		if (p->help.open)
+		if (p->help.open) {
 			player_gpd_help_mouse(&p->help, event.y, event.x,
 					      event.bstate, LINES, COLS);
-		else if (player_gpd_open_mouse(&p->open, event.y, event.x,
-					       event.bstate, LINES, COLS))
-			open_path(p, p->open.chosen);
+		} else if (p->open.open) {
+			if (player_gpd_open_mouse(&p->open, event.y, event.x,
+						  event.bstate, LINES, COLS))
+				open_path(p, p->open.chosen);
+		} else if (event.bstate & BUTTON1_PRESSED) {
+			click(p, event.y, event.x);
+		}
 	}
 }
 
@@ -452,6 +498,15 @@ static bool handle(player *p, int key)
 		break;
 	case PLAYER_GPD_ACT_PAUSE:
 		toggle_pause(p);
+		break;
+	case PLAYER_GPD_ACT_SEEK_BACK:
+		seek_by(p, -SEEK_STEP);
+		break;
+	case PLAYER_GPD_ACT_SEEK_FORWARD:
+		seek_by(p, SEEK_STEP);
+		break;
+	case PLAYER_GPD_ACT_RESTART:
+		seek_by(p, -1e9);
 		break;
 	default:
 		break;
