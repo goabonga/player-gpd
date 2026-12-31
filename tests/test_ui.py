@@ -655,5 +655,45 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
+    def test_graphics_chooses_how_the_picture_is_drawn(self):
+        film = self.film("film.avi")
+        pid, master = self.spawn(args=["--graphics", "symbols", film],
+                                 COLORTERM="truecolor")
+        data = self.shows(master, rb"[34]8;2;\d+;\d+;\d+")
+        self.assertNotIn(b"\x1bP", data)
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+        pid, master = self.spawn(args=["--graphics", "sixel", film])
+        self.shows(master, rb"\x1bP")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+        pid, master = self.spawn(args=["--graphics", "sixel-tmux", film])
+        self.shows(master, rb"\x1bPtmux;")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_environment_sets_the_default_graphics(self):
+        film = self.film("film.avi")
+        pid, master = self.spawn(args=[film], PLAYER_GPD_GRAPHICS="kitty")
+        self.shows(master, rb"\x1b_G")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_tmux_gets_block_characters_unless_asked(self):
+        film = self.film("film.avi")
+        pid, master = self.spawn(args=[film], TMUX="/tmp/tmux-0/default,1,0",
+                                 COLORTERM="truecolor")
+        data = self.shows(master, rb"[34]8;2;\d+;\d+;\d+")
+        self.assertNotIn(b"\x1bP", data)
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_an_unknown_graphics_mode_is_refused(self):
+        pid, master = self.spawn(args=["--graphics", "pixels"])
+        self.assertIn(b"unknown graphics mode 'pixels'",
+                      self.read_until(master, b"pixels'"))
+        self.assertEqual(self.wait_exit(pid, master), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -91,6 +91,50 @@ static void test_path(void)
 	CHECK(strncmp(r.err, "Usage: player-gpd", 17) == 0);
 }
 
+static void test_graphics(void)
+{
+	const char *sixel[] = {"player-gpd", "--graphics", "sixel", "a.mkv"};
+	const char *after[] = {"player-gpd", "a.mkv", "--graphics", "kitty"};
+	const char *bad[] = {"player-gpd", "--graphics", "pixels"};
+	const char *none[] = {"player-gpd", "--graphics"};
+	const char *plain[] = {"player-gpd"};
+	run r = cli(4, sixel);
+
+	CHECK(r.status == -1);
+	CHECK(r.options.graphics == PLAYER_GPD_GRAPHICS_SIXEL);
+	CHECK(r.options.path && !strcmp(r.options.path, "a.mkv"));
+	r = cli(4, after);
+	CHECK(r.status == -1);
+	CHECK(r.options.graphics == PLAYER_GPD_GRAPHICS_KITTY);
+	CHECK(r.options.path && !strcmp(r.options.path, "a.mkv"));
+	r = cli(1, plain);
+	CHECK(r.status == -1);
+	CHECK(r.options.graphics == PLAYER_GPD_GRAPHICS_AUTO);
+	r = cli(3, bad);
+	CHECK(r.status == 2);
+	CHECK(strstr(r.err, "unknown graphics mode 'pixels'") != NULL);
+	r = cli(2, none);
+	CHECK(r.status == 2);
+	CHECK(strncmp(r.err, "Usage: player-gpd", 17) == 0);
+
+	/* the environment gives the default, the option has the last word */
+	setenv("PLAYER_GPD_GRAPHICS", "symbols", 1);
+	r = cli(1, plain);
+	CHECK(r.status == -1);
+	CHECK(r.options.graphics == PLAYER_GPD_GRAPHICS_SYMBOLS);
+	r = cli(4, sixel);
+	CHECK(r.options.graphics == PLAYER_GPD_GRAPHICS_SIXEL);
+	setenv("PLAYER_GPD_GRAPHICS", "", 1);
+	r = cli(1, plain);
+	CHECK(r.status == -1);
+	CHECK(r.options.graphics == PLAYER_GPD_GRAPHICS_AUTO);
+	setenv("PLAYER_GPD_GRAPHICS", "pixels", 1);
+	r = cli(1, plain);
+	CHECK(r.status == 2);
+	CHECK(strstr(r.err, "unknown PLAYER_GPD_GRAPHICS 'pixels'") != NULL);
+	unsetenv("PLAYER_GPD_GRAPHICS");
+}
+
 static void test_help(void)
 {
 	const char *args[] = {"player-gpd", "--help"};
@@ -174,6 +218,7 @@ int main(void)
 	test_version();
 	test_interface();
 	test_path();
+	test_graphics();
 	test_help();
 	test_dump_config();
 	test_check_config();
