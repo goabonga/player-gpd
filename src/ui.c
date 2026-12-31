@@ -6,8 +6,11 @@
 #include "envelope.h"
 #include "help.h"
 #include "open.h"
+#include "picture.h"
 #include "player-gpd.h"
 #include "playlist.h"
+#include "render.h"
+#include "video.h"
 
 #include <ctui/frame.h>
 #include <ctui/list.h>
@@ -46,6 +49,8 @@
 #define PANE_WIDTH 40
 #define PANE_MIN_COLS 80 /* a narrower terminal halves the panel */
 #define PAGE_ROWS 10
+#define WAVE_ROWS 6	     /* the waveform under a picture */
+#define VIDEO_WAVE_ZOOM 4    /* under a picture it shows 1/16 of the track */
 #define WAVE_MIN_PEAK 0.005f /* the waveform is raised by 46 dB at most */
 #define WAVE_FILL 0.7f	     /* height a typical loud point reaches */
 
@@ -56,6 +61,11 @@ typedef struct player {
 	player_gpd_playlist playlist;
 	player_gpd_audio *audio;
 	player_gpd_envelope *envelope;
+	player_gpd_video *video;    /* the picture, NULL for audio only */
+	player_gpd_picture *drawer; /* turns it into terminal sequences */
+	player_gpd_render *render;  /* draws it, in a thread, outside curses */
+	WINDOW *input;		    /* the keys are read here, see loop() */
+	bool covered;		    /* a dialog was over the picture */
 	float shape[SHAPE];
 	char message[256];
 	bool message_error;
@@ -67,9 +77,10 @@ typedef struct player {
 	ctui_list_item *items; /* one per track, its text owned by labels */
 	char **labels;
 	size_t item_count;
-	float volume; /* the gain of the player itself, 0 to 1 */
-	bool muted;   /* silent, the volume is kept for the next unmute */
-	int zoom;     /* the waveform shows BUCKETS >> zoom buckets */
+	float volume;	/* the gain of the player itself, 0 to 1 */
+	bool muted;	/* silent, the volume is kept for the next unmute */
+	int zoom;	/* the waveform shows BUCKETS >> zoom buckets */
+	int video_zoom; /* the same under a picture */
 } player;
 
 static volatile sig_atomic_t stop_requested;
@@ -149,20 +160,46 @@ static void rebuild_list(player *p)
 	ctui_list_select(&p->list, keep < n ? keep : 0);
 }
 
+/* The picture lives outside curses, which must paint again every cell it
+ * believes unchanged, before the picture is drawn again. */
+static void repaint(player *p)
+{
+	clearok(curscr, TRUE);
+	player_gpd_render_wipe(p->render);
+}
+
+static double audio_clock(void *arg)
+{
+	return player_gpd_audio_position(arg);
+}
+
 static void stop_track(player *p)
 {
+	bool had_picture = p->video != NULL;
+
 	p->seek_pending = false;
+	/* the thread lets go of the video, which is closed before the audio
+	 * whose clock it reads */
+	player_gpd_render_place(p->render, NULL, 0, 0, 0, 0, 0, 0);
+	player_gpd_video_close(p->video);
+	p->video = NULL;
+	if (had_picture)
+		repaint(p);
 	player_gpd_envelope_free(p->envelope);
 	p->envelope = NULL;
 	player_gpd_audio_close(p->audio);
 	p->audio = NULL;
 }
 
-/* Moves the playback to a second of the track. */
+/* Moves the sound to a second of the track, and the picture with it. */
 static void seek_to(player *p, double seconds)
 {
 	p->seek_pending = false;
-	player_gpd_audio_seek(p->audio, seconds);
+	if (!player_gpd_audio_seek(p->audio, seconds))
+		return;
+	if (p->video)
+		player_gpd_video_seek(p->video,
+				      player_gpd_audio_position(p->audio));
 }
 
 /* Moves the playback by delta seconds. Keys pile up while the screen is
@@ -214,6 +251,10 @@ static bool play_current(player *p)
 	player_gpd_audio_set_volume(p->audio, p->muted ? 0.0f : p->volume);
 	p->envelope = player_gpd_envelope_start(path, BUCKETS);
 	player_gpd_audio_set_paused(p->audio, false);
+	if (player_gpd_audio_info(p->audio)->has_video)
+		p->video = player_gpd_video_open(path, audio_clock, p->audio);
+	if (player_gpd_audio_warning(p->audio)[0])
+		say(p, true, "%s", player_gpd_audio_warning(p->audio));
 	rebuild_list(p);
 	ctui_list_select(&p->list, p->playlist.current);
 	return true;
@@ -275,14 +316,16 @@ static void change_volume(player *p, float delta)
 /* How many times the waveform is magnified. */
 static int zoom_factor(const player *p)
 {
-	return (int)(1u << (unsigned)p->zoom);
+	return (int)(1u << (unsigned)(p->video ? p->video_zoom : p->zoom));
 }
 
+/* The waveform under a picture has a zoom of its own. */
 static void change_zoom(player *p, int delta)
 {
-	int zoom = p->zoom + delta;
+	int *zoom = p->video ? &p->video_zoom : &p->zoom;
+	int next = *zoom + delta;
 
-	p->zoom = zoom < 0 ? 0 : zoom > ZOOM_MAX ? ZOOM_MAX : zoom;
+	*zoom = next < 0 ? 0 : next > ZOOM_MAX ? ZOOM_MAX : next;
 }
 
 static void toggle_mute(player *p)
@@ -291,6 +334,13 @@ static void toggle_mute(player *p)
 	if (p->audio)
 		player_gpd_audio_set_volume(p->audio,
 					    p->muted ? 0.0f : p->volume);
+}
+
+/* Seconds of a seek key: each zoom level of the waveform halves them,
+ * but not under a picture, which is what is being followed. */
+static double seek_step(const player *p)
+{
+	return p->video ? SEEK_STEP : SEEK_STEP / zoom_factor(p);
 }
 
 static void next_track(player *p)
@@ -406,7 +456,7 @@ static void wave_window(const player *p, double position, double duration,
 {
 	size_t head = play_bucket(position, duration);
 
-	*span = BUCKETS >> (unsigned)p->zoom;
+	*span = BUCKETS / (size_t)zoom_factor(p);
 	*offset = head > *span / 2 ? head - *span / 2 : 0;
 	if (*offset > BUCKETS - *span)
 		*offset = BUCKETS - *span;
@@ -416,21 +466,37 @@ static void wave_window(const player *p, double position, double duration,
  * bar; the frame fills the rows between. */
 typedef struct layout {
 	int frame_y, frame_h;
-	int title_y; /* title, then artist and album */
+	int title_y;	      /* title, then artist and album */
+	int video_y, video_h; /* the picture, 0 rows without one */
+	int video_x, video_w;
 	int wave_y, wave_h;
-	int progress_y;
+	int progress_y; /* then the levels */
 } layout;
 
-static layout make_layout(void)
+/* With a picture the waveform shrinks to a strip under it, or goes away on
+ * a short screen. */
+static layout make_layout(const player *p)
 {
 	layout l;
 
+	l.video_x = 2;
+	l.video_w = COLS - pane_width(p) - 4;
 	l.frame_y = 1;
 	l.frame_h = LINES - 2;
 	l.title_y = l.frame_y + 1;
 	l.wave_y = l.title_y + 3;
 	l.progress_y = l.frame_y + l.frame_h - 3;
 	l.wave_h = l.progress_y - 1 - l.wave_y;
+	l.video_y = l.wave_y;
+	l.video_h = 0;
+	if (p->video && l.wave_h >= WAVE_ROWS + 6) {
+		l.video_h = l.wave_h - WAVE_ROWS - 1;
+		l.wave_y += l.video_h + 1;
+		l.wave_h = WAVE_ROWS;
+	} else if (p->video) {
+		l.video_h = l.wave_h;
+		l.wave_h = 0;
+	}
 	return l;
 }
 
@@ -514,7 +580,7 @@ static void draw_levels(const player *p, int y, int x, int width)
 
 static void draw_main(player *p)
 {
-	layout l = make_layout();
+	layout l = make_layout(p);
 	int width = COLS - pane_width(p), x = 2, w = width - 4;
 
 	ctui_frame_draw(l.frame_y, 0, l.frame_h, width, !p->pane, false,
@@ -547,7 +613,7 @@ static void draw_main(player *p)
 
 static void draw_pane(player *p)
 {
-	layout l = make_layout();
+	layout l = make_layout(p);
 	int width = pane_width(p), x = COLS - width, height = l.frame_h - 2;
 
 	if (!width)
@@ -565,6 +631,29 @@ static const char *state_name(player *p)
 	if (player_gpd_audio_finished(p->audio))
 		return "ended";
 	return player_gpd_audio_paused(p->audio) ? "paused" : "playing";
+}
+
+/* Tells the drawing thread where the picture goes, and the video what to
+ * prepare for it. A dialog takes the screen for itself: the picture comes
+ * back whole once it is closed. */
+static void place_picture(player *p)
+{
+	layout l = make_layout(p);
+	bool covered = p->help.open || p->open.open;
+	int pw, ph;
+
+	if (p->video && covered != p->covered)
+		repaint(p);
+	p->covered = covered;
+	if (!p->video || covered || l.video_h < 2 || l.video_w < 2 ||
+	    LINES < MIN_LINES || COLS < MIN_COLS) {
+		player_gpd_render_place(p->render, NULL, 0, 0, 0, 0, 0, 0);
+		return;
+	}
+	player_gpd_picture_pixels(p->drawer, l.video_w, l.video_h, &pw, &ph);
+	player_gpd_video_set_area(p->video, pw, ph);
+	player_gpd_render_place(p->render, p->video, l.video_y, l.video_x,
+				l.video_w, l.video_h, LINES, COLS);
 }
 
 static void draw(player *p)
@@ -601,7 +690,12 @@ static void draw(player *p)
 	player_gpd_open_draw(&p->open);
 	player_gpd_help_draw(&p->help);
 	ctui_style_end();
-	refresh();
+	place_picture(p);
+	/* a picture is being written: the next turn refreshes */
+	if (player_gpd_render_begin_refresh(p->render)) {
+		refresh();
+		player_gpd_render_end_refresh(p->render);
+	}
 }
 
 /* ---- input ------------------------------------------------------------ */
@@ -623,7 +717,7 @@ static void move_choice(player *p, int key)
  * to that point of the track, zoomed or not. */
 static void click(player *p, int y, int x)
 {
-	layout l = make_layout();
+	layout l = make_layout(p);
 	int pane = pane_width(p), left = 2, width = COLS - pane - 4;
 
 	if (LINES < MIN_LINES || COLS < MIN_COLS)
@@ -685,7 +779,7 @@ static void mouse(player *p)
 static bool handle(player *p, int key)
 {
 	if (key == KEY_RESIZE) {
-		clearok(stdscr, true);
+		repaint(p);
 		return true;
 	}
 	if (key == KEY_MOUSE) {
@@ -714,10 +808,10 @@ static bool handle(player *p, int key)
 		toggle_pause(p);
 		break;
 	case PLAYER_GPD_ACT_SEEK_BACK:
-		seek_by(p, -SEEK_STEP / zoom_factor(p));
+		seek_by(p, -seek_step(p));
 		break;
 	case PLAYER_GPD_ACT_SEEK_FORWARD:
-		seek_by(p, SEEK_STEP / zoom_factor(p));
+		seek_by(p, seek_step(p));
 		break;
 	case PLAYER_GPD_ACT_RESTART:
 		seek_by(p, -1e9);
@@ -774,20 +868,24 @@ static bool handle(player *p, int key)
 	return true;
 }
 
+/* Keys are read through a window of their own: reading from the screen
+ * refreshes it when it changed, and that output would not wait for the
+ * thread that writes the picture. This window is never drawn in, so reading
+ * never writes. */
 static int loop(player *p)
 {
 	while (!stop_requested) {
 		tick(p);
 		draw(p);
-		timeout(TICK_MS);
-		int key = getch();
+		wtimeout(p->input, TICK_MS);
+		int key = wgetch(p->input);
 		/* A held key repeats faster than the screen follows: every
 		 * key already waiting is handled before the next drawing. */
 		for (int n = 0; key != ERR && n < KEYS_PER_TURN; n++) {
 			if (!handle(p, key))
 				return 0;
-			timeout(0);
-			key = getch();
+			wtimeout(p->input, 0);
+			key = wgetch(p->input);
 		}
 	}
 	return 0;
@@ -827,10 +925,17 @@ int player_gpd_run(const player_gpd_options *options)
 		fputs("player-gpd: cannot initialise the terminal\n", stderr);
 		return 1;
 	}
-	bool ready =
-	    raw() != ERR && noecho() != ERR && keypad(stdscr, true) != ERR;
+	state.input = newwin(1, 1, 0, 0);
+	state.drawer = player_gpd_picture_new(PLAYER_GPD_GRAPHICS_AUTO);
+	state.render =
+	    state.drawer ? player_gpd_render_start(state.drawer, stdout) : NULL;
+	bool ready = state.input && state.render && raw() != ERR &&
+		     noecho() != ERR && keypad(state.input, true) != ERR;
 	int status = 1;
 	if (ready) {
+		/* once, before anything is drawn: nothing left to refresh */
+		wnoutrefresh(state.input);
+		state.video_zoom = VIDEO_WAVE_ZOOM;
 		curs_set(0);
 		set_escdelay(25);
 		mouseinterval(0);
@@ -851,6 +956,8 @@ int player_gpd_run(const player_gpd_options *options)
 		player_gpd_playlist_free(&state.playlist);
 		player_gpd_help_bind(NULL);
 	}
+	player_gpd_render_stop(state.render);
+	player_gpd_picture_free(state.drawer);
 	endwin();
 	delscreen(screen);
 	if (!ready)
