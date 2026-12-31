@@ -1,22 +1,163 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright (c) 2026 Chris <goabonga@pm.me> */
 
+#include "audio.h"
 #include "config.h"
+#include "envelope.h"
 #include "help.h"
+#include "open.h"
 #include "player-gpd.h"
+#include "playlist.h"
 
+#include <ctui/frame.h>
 #include <ctui/statusbar.h>
 #include <ctui/tabbar.h>
 #include <ctui/text.h>
 #include <ctui/theme.h>
+#include <ctui/waveform.h>
 #include <curses.h>
 #include <locale.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #define BRAND_UNICODE "\xef\x81\x8b" /* a play triangle (Nerd Fonts) */
 #define BRAND_ASCII "[>]"
+
+#define BUCKETS ((size_t)8192) /* resolution of the waveform */
+#define SHAPE (BUCKETS * PLAYER_GPD_ENVELOPE_CHANNELS)
+#define TICK_MS 100 /* how long a key is waited for */
+#define KEYS_PER_TURN 64
+#define MESSAGE_SECONDS 5
+#define MIN_LINES 12
+#define MIN_COLS 40
+#define WAVE_MIN_PEAK 0.005f /* the waveform is raised by 46 dB at most */
+#define WAVE_FILL 0.7f	     /* height a typical loud point reaches */
+
+typedef struct player {
+	const player_gpd_config *config;
+	player_gpd_help help;
+	player_gpd_open open;
+	player_gpd_playlist playlist;
+	player_gpd_audio *audio;
+	player_gpd_envelope *envelope;
+	float shape[SHAPE];
+	char message[256];
+	bool message_error;
+	time_t message_until;
+} player;
+
+static volatile sig_atomic_t stop_requested;
+
+static void on_signal(int number)
+{
+	(void)number;
+	stop_requested = 1;
+}
+
+/* ---- playback --------------------------------------------------------- */
+
+static void say(player *p, bool error, const char *format, const char *text)
+{
+	snprintf(p->message, sizeof(p->message), format, text ? text : "");
+	p->message_error = error;
+	p->message_until = time(NULL) + MESSAGE_SECONDS;
+}
+
+static void format_time(char *out, size_t size, double seconds)
+{
+	long s = 0;
+
+	if (seconds > 0) /* under 100 hours */
+		s = seconds < 359999 ? (long)seconds : 359999;
+	if (s >= 3600)
+		snprintf(out, size, "%ld:%02ld:%02ld", s / 3600, s / 60 % 60,
+			 s % 60);
+	else
+		snprintf(out, size, "%02ld:%02ld", s / 60, s % 60);
+}
+
+static void stop_track(player *p)
+{
+	player_gpd_envelope_free(p->envelope);
+	p->envelope = NULL;
+	player_gpd_audio_close(p->audio);
+	p->audio = NULL;
+}
+
+/* Plays the current track of the playlist; on failure says why. */
+static bool play_current(player *p)
+{
+	char error[200];
+	const char *path;
+
+	stop_track(p);
+	path = player_gpd_playlist_path(&p->playlist, p->playlist.current);
+	if (!path)
+		return false;
+	p->audio = player_gpd_audio_open(path, error, sizeof(error));
+	if (!p->audio) {
+		say(p, true, "%s", error);
+		return false;
+	}
+	p->envelope = player_gpd_envelope_start(path, BUCKETS);
+	player_gpd_audio_set_paused(p->audio, false);
+	return true;
+}
+
+/* Plays from the current track on, skipping those that cannot be opened. */
+static bool play_from_current(player *p)
+{
+	while (!play_current(p))
+		if (!player_gpd_playlist_next(&p->playlist))
+			return false;
+	return true;
+}
+
+/* Plays a file, or the media files of a folder. False, with a message, when
+ * nothing can be played. */
+static bool open_path(player *p, const char *path)
+{
+	struct stat st;
+
+	if (stat(path, &st) != 0) {
+		say(p, true, "cannot open %s", path);
+		return false;
+	}
+	if (S_ISDIR(st.st_mode)) {
+		if (!player_gpd_playlist_load_dir(&p->playlist, path) ||
+		    p->playlist.count == 0) {
+			say(p, true, "no media file in %s", path);
+			return false;
+		}
+	} else if (!player_gpd_playlist_load_file(&p->playlist, path)) {
+		say(p, true, "%s", "out of memory");
+		return false;
+	}
+	return play_from_current(p);
+}
+
+/* What time brings: the message expires, and the track that ended gives way
+ * to the next one. */
+static void tick(player *p)
+{
+	if (p->message[0] && time(NULL) >= p->message_until)
+		p->message[0] = '\0';
+	if (p->audio && player_gpd_audio_finished(p->audio) &&
+	    !player_gpd_audio_paused(p->audio)) {
+		if (player_gpd_playlist_next(&p->playlist))
+			play_from_current(p);
+		else /* stays on the last track, ended */
+			player_gpd_audio_set_paused(p->audio, true);
+	}
+}
+
+/* ---- drawing ---------------------------------------------------------- */
 
 /* The brand on green and its divider into the bar. */
 static void draw_brand(const char *icon)
@@ -32,66 +173,307 @@ static void draw_brand(const char *icon)
 				 ctui_tone_background(CTUI_TONE_BAR)));
 }
 
-static void draw(const player_gpd_config *config, const player_gpd_help *help)
+static int compare_floats(const void *a, const void *b)
+{
+	float x = *(const float *)a, y = *(const float *)b;
+
+	return (x > y) - (x < y);
+}
+
+/* Raises the envelope so that a typical loud point (the 95th percentile of
+ * what was read so far) fills most of the height, clipping the rare peaks
+ * above: a quiet track, or one with a single spike, would else be a flat
+ * line. A track that is loud already is left alone. */
+static void normalise(float *shape)
+{
+	static float level[BUCKETS];
+	size_t n = 0;
+
+	for (size_t i = 0; i < SHAPE; i += PLAYER_GPD_ENVELOPE_CHANNELS) {
+		float low = shape[i] < 0 ? -shape[i] : shape[i];
+		float high = shape[i + 1] < 0 ? -shape[i + 1] : shape[i + 1];
+		float v = low > high ? low : high;
+
+		if (v > 0.0f) /* buckets not read yet are 0 */
+			level[n++] = v;
+	}
+	if (n == 0)
+		return;
+	qsort(level, n, sizeof(level[0]), compare_floats);
+	float typical = n < 16 ? level[n - 1] : level[n * 95 / 100];
+	if (typical < WAVE_MIN_PEAK)
+		typical = WAVE_MIN_PEAK;
+	float gain = WAVE_FILL / typical;
+	if (gain <= 1.0f)
+		return;
+	for (size_t i = 0; i < SHAPE; i++) {
+		float v = shape[i] * gain;
+
+		shape[i] = v > 1.0f ? 1.0f : v < -1.0f ? -1.0f : v;
+	}
+}
+
+/* The bucket of the waveform that is being played. */
+static size_t play_bucket(double position, double duration)
+{
+	size_t bucket = 0;
+
+	if (duration > 0 && position > 0)
+		bucket = (size_t)(position / duration * (double)BUCKETS);
+	return bucket < BUCKETS ? bucket : BUCKETS - 1;
+}
+
+/* Rows of the main view. Row 0 is the header and the last row the status
+ * bar; the frame fills the rows between. */
+typedef struct layout {
+	int frame_y, frame_h;
+	int title_y; /* title, then artist and album */
+	int wave_y, wave_h;
+	int progress_y;
+} layout;
+
+static layout make_layout(void)
+{
+	layout l;
+
+	l.frame_y = 1;
+	l.frame_h = LINES - 2;
+	l.title_y = l.frame_y + 1;
+	l.wave_y = l.title_y + 3;
+	l.progress_y = l.frame_y + l.frame_h - 3;
+	l.wave_h = l.progress_y - 1 - l.wave_y;
+	return l;
+}
+
+static void draw_progress(int y, int x, int width, double position,
+			  double duration)
+{
+	bool unicode = ctui_theme_unicode();
+	const char *full = unicode ? "\xe2\x94\x81" : "=";
+	const char *empty = unicode ? "\xe2\x94\x80" : "-";
+	char left[16], right[16];
+
+	format_time(left, sizeof(left), position);
+	format_time(right, sizeof(right), duration);
+	int lw = (int)strlen(left), rw = (int)strlen(right);
+	ctui_put(y, x, lw, left, ctui_attr(CTUI_PAIR_BODY, false));
+	ctui_put(y, x + width - rw, rw, right,
+		 ctui_attr(CTUI_PAIR_BODY, false));
+	int bar = width - lw - rw - 2;
+	if (bar < 4)
+		return;
+	int filled = duration > 0 ? (int)(bar * position / duration) : 0;
+	if (filled > bar)
+		filled = bar;
+	for (int i = 0; i < bar; i++)
+		ctui_put(y, x + lw + 1 + i, 1, i < filled ? full : empty,
+			 i < filled ? ctui_attr(CTUI_PAIR_CURSOR, true)
+				    : ctui_attr(CTUI_PAIR_MUTED, false));
+}
+
+static void draw_waveform(player *p, const layout *l, int x, int width,
+			  double position, double duration)
+{
+	ctui_waveform wave;
+
+	if (l->wave_h < 3 || !p->envelope)
+		return;
+	player_gpd_envelope_snapshot(p->envelope, p->shape);
+	normalise(p->shape);
+	ctui_waveform_init(&wave, p->shape, BUCKETS,
+			   PLAYER_GPD_ENVELOPE_CHANNELS);
+	wave.filled = true; /* a shape, not a row of thin lines */
+	if (duration > 0) {
+		wave.show_playhead = true;
+		wave.playhead = play_bucket(position, duration);
+	}
+	ctui_waveform_draw(&wave, l->wave_y, x, width, l->wave_h);
+}
+
+/* What the main view says while nothing plays: the keys to start with. */
+static void draw_idle(const player *p, int y, int x, int width)
+{
+	const player_gpd_binding *b = p->config->bindings;
+	char line[200];
+
+	ctui_put(y + 1, x, width, "Nothing playing",
+		 ctui_attr(CTUI_PAIR_HEADING, true));
+	snprintf(line, sizeof(line), "%s  open a file or a folder",
+		 b[PLAYER_GPD_ACT_OPEN].label);
+	ctui_put(y + 3, x, width, line, ctui_attr(CTUI_PAIR_MUTED, false));
+	snprintf(line, sizeof(line), "%s  quit", b[PLAYER_GPD_ACT_QUIT].label);
+	ctui_put(y + 4, x, width, line, ctui_attr(CTUI_PAIR_MUTED, false));
+}
+
+static void draw_main(player *p)
+{
+	layout l = make_layout();
+	int x = 2, w = COLS - 4;
+
+	ctui_frame_draw(l.frame_y, 0, l.frame_h, COLS, true, false,
+			"Now playing");
+	if (!p->audio) {
+		draw_idle(p, l.title_y, x, w);
+		return;
+	}
+	const player_gpd_media_info *info = player_gpd_audio_info(p->audio);
+	const char *path =
+	    player_gpd_playlist_path(&p->playlist, p->playlist.current);
+	char sub[600] = "";
+
+	ctui_put(l.title_y, x, w,
+		 info->title[0] ? info->title
+				: player_gpd_playlist_basename(path),
+		 ctui_attr(CTUI_PAIR_HEADING, true));
+	if (info->artist[0] && info->album[0])
+		snprintf(sub, sizeof(sub), "%s - %s", info->artist,
+			 info->album);
+	else
+		snprintf(sub, sizeof(sub), "%s%s", info->artist, info->album);
+	ctui_put(l.title_y + 1, x, w, sub, ctui_attr(CTUI_PAIR_MUTED, false));
+
+	double position = player_gpd_audio_position(p->audio);
+	draw_waveform(p, &l, x, w, position, info->duration);
+	draw_progress(l.progress_y, x, w, position, info->duration);
+}
+
+static const char *state_name(player *p)
+{
+	if (!p->audio)
+		return "stopped";
+	if (player_gpd_audio_finished(p->audio))
+		return "ended";
+	return player_gpd_audio_paused(p->audio) ? "paused" : "playing";
+}
+
+static void draw(player *p)
 {
 	bool unicode = ctui_theme_unicode();
 	/* The trailing space keeps the cell of the divider. */
 	ctui_tabbar bar = {.brand =
 			       unicode ? BRAND_UNICODE " " : BRAND_ASCII " "};
-	const ctui_segment left[] = {{"player-gpd", CTUI_TONE_DARK, true}};
+	ctui_segment left[3] = {{"player-gpd", CTUI_TONE_DARK, true},
+				{state_name(p), CTUI_TONE_IDLE, false}};
+	size_t count = 2;
 	const ctui_segment right[] = {
 	    {PLAYER_GPD_VERSION, CTUI_TONE_DARK, false}};
 
-	ctui_style_begin(&config->style);
+	if (p->message[0])
+		left[count++] = (ctui_segment){
+		    p->message,
+		    p->message_error ? CTUI_TONE_BAD : CTUI_TONE_INFO, false};
+	ctui_style_begin(&p->config->style);
 	erase();
 	if (LINES > 0) {
 		ctui_tabbar_draw(0, &bar);
 		draw_brand(unicode ? BRAND_UNICODE : BRAND_ASCII);
 	}
+	if (LINES >= MIN_LINES && COLS >= MIN_COLS)
+		draw_main(p);
+	else if (LINES > 2)
+		ctui_put(1, 0, COLS, "Resize the terminal",
+			 ctui_attr(CTUI_PAIR_BODY, false));
 	if (LINES > 1)
-		ctui_statusbar_draw(LINES - 1, left, 1, right, 1);
-	player_gpd_help_draw(help);
+		ctui_statusbar_draw(LINES - 1, left, count, right, 1);
+	player_gpd_open_draw(&p->open);
+	player_gpd_help_draw(&p->help);
 	ctui_style_end();
 	refresh();
 }
 
-static void mouse(player_gpd_help *help)
+/* ---- input ------------------------------------------------------------ */
+
+static void show_open(player *p)
+{
+	if (!player_gpd_open_show(&p->open))
+		say(p, true, "%s", "cannot browse files");
+}
+
+static void mouse(player *p)
 {
 	MEVENT event;
 
 	/* One KEY_MOUSE can stand for several queued events. */
-	while (getmouse(&event) == OK)
-		player_gpd_help_mouse(help, event.y, event.x, event.bstate,
-				      LINES, COLS);
+	while (getmouse(&event) == OK) {
+		if (p->help.open)
+			player_gpd_help_mouse(&p->help, event.y, event.x,
+					      event.bstate, LINES, COLS);
+		else if (player_gpd_open_mouse(&p->open, event.y, event.x,
+					       event.bstate, LINES, COLS))
+			open_path(p, p->open.chosen);
+	}
 }
 
-static int loop(const player_gpd_config *config)
+/* Applies a key; false once the user asked to quit. */
+static bool handle(player *p, int key)
 {
-	player_gpd_help help = {0};
-
-	for (;;) {
-		draw(config, &help);
-		int key = getch();
-		if (key == ERR)
-			return 1;
-		if (key == KEY_RESIZE)
-			clearok(stdscr, true);
-		else if (key == KEY_MOUSE)
-			mouse(&help);
-		else if (help.open)
-			player_gpd_help_key(&help, key, LINES, COLS);
-		else if (player_gpd_config_action(config, key) ==
-			 PLAYER_GPD_ACT_HELP)
-			player_gpd_help_open(&help);
-		else if (player_gpd_config_action(config, key) ==
-			 PLAYER_GPD_ACT_QUIT)
-			return 0;
+	if (key == KEY_RESIZE) {
+		clearok(stdscr, true);
+		return true;
 	}
+	if (key == KEY_MOUSE) {
+		mouse(p);
+		return true;
+	}
+	if (p->help.open) {
+		player_gpd_help_key(&p->help, key, LINES, COLS);
+		return true;
+	}
+	if (p->open.open) {
+		if (player_gpd_open_key(&p->open, key, LINES, COLS))
+			open_path(p, p->open.chosen);
+		return true;
+	}
+	switch (player_gpd_config_action(p->config, key)) {
+	case PLAYER_GPD_ACT_HELP:
+		player_gpd_help_open(&p->help);
+		break;
+	case PLAYER_GPD_ACT_QUIT:
+		return false;
+	case PLAYER_GPD_ACT_OPEN:
+		show_open(p);
+		break;
+	default:
+		break;
+	}
+	return true;
+}
+
+static int loop(player *p)
+{
+	while (!stop_requested) {
+		tick(p);
+		draw(p);
+		timeout(TICK_MS);
+		int key = getch();
+		/* A held key repeats faster than the screen follows: every
+		 * key already waiting is handled before the next drawing. */
+		for (int n = 0; key != ERR && n < KEYS_PER_TURN; n++) {
+			if (!handle(p, key))
+				return 0;
+			timeout(0);
+			key = getch();
+		}
+	}
+	return 0;
+}
+
+static void catch_signals(void)
+{
+	struct sigaction action;
+
+	memset(&action, 0, sizeof(action));
+	action.sa_handler = on_signal;
+	sigemptyset(&action.sa_mask);
+	sigaction(SIGINT, &action, NULL);
+	sigaction(SIGTERM, &action, NULL);
+	sigaction(SIGHUP, &action, NULL);
 }
 
 int player_gpd_run(void)
 {
 	static player_gpd_config config;
+	static player state;
 	char error[512];
 
 	if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
@@ -104,6 +486,7 @@ int player_gpd_run(void)
 		return 1;
 	}
 	setlocale(LC_ALL, "");
+	catch_signals();
 	SCREEN *screen = newterm(NULL, stdout, stdin);
 	if (!screen) {
 		fputs("player-gpd: cannot initialise the terminal\n", stderr);
@@ -119,7 +502,13 @@ int player_gpd_run(void)
 		mousemask(ALL_MOUSE_EVENTS, NULL);
 		player_gpd_config_apply(&config);
 		player_gpd_help_bind(&config);
-		status = loop(&config);
+		state.config = &config;
+		player_gpd_playlist_init(&state.playlist);
+		player_gpd_open_init(&state.open);
+		status = loop(&state);
+		stop_track(&state);
+		player_gpd_open_free(&state.open);
+		player_gpd_playlist_free(&state.playlist);
 		player_gpd_help_bind(NULL);
 	}
 	endwin();

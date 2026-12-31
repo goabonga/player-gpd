@@ -23,6 +23,7 @@ typedef struct action_spec {
 static const action_spec actions[PLAYER_GPD_ACT_COUNT] = {
     [PLAYER_GPD_ACT_HELP] = {"help", {"F1", "?"}},
     [PLAYER_GPD_ACT_QUIT] = {"quit", {"q", "Ctrl+Q"}},
+    [PLAYER_GPD_ACT_OPEN] = {"open", {"o"}},
 };
 
 static int normalize(int key)

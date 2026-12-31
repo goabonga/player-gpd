@@ -7,9 +7,21 @@
 
 static const player_gpd_config *bound;
 static player_gpd_config defaults;
+/* A line of the dialog: the keys of an action and what it does. */
+typedef struct help_line {
+	player_gpd_action action;
+	const char *text;
+} help_line;
+
+static const help_line playback_lines[] = {
+    {PLAYER_GPD_ACT_OPEN, "Open a file or a folder"},
+};
+
 static ctui_help_entry general[3];
+static ctui_help_entry playback[COUNT(playback_lines)];
 static const ctui_help_group groups[] = {
     {"General", general, COUNT(general)},
+    {"Playback", playback, COUNT(playback)},
 };
 
 /* The bound configuration, or the defaults. */
@@ -27,6 +39,14 @@ void player_gpd_help_bind(const player_gpd_config *c)
 	bound = c;
 }
 
+static void fill(ctui_help_entry *entries, const help_line *lines, size_t count,
+		 const player_gpd_config *c)
+{
+	for (size_t i = 0; i < count; i++)
+		entries[i] = (ctui_help_entry){
+		    c->bindings[lines[i].action].label, lines[i].text};
+}
+
 void player_gpd_help_open(player_gpd_help *help)
 {
 	const player_gpd_config *c = config();
@@ -36,6 +56,7 @@ void player_gpd_help_open(player_gpd_help *help)
 	general[1] = (ctui_help_entry){"Esc", "Close the shortcuts"};
 	general[2] =
 	    (ctui_help_entry){c->bindings[PLAYER_GPD_ACT_QUIT].label, "Quit"};
+	fill(playback, playback_lines, COUNT(playback_lines), c);
 	ctui_helpview_init(&help->view, groups, COUNT(groups));
 	help->view.title = "Keyboard shortcuts";
 	help->open = true;
