@@ -43,6 +43,9 @@ static void test_key_names(void)
 	CHECK(player_gpd_config_key("F1") == KEY_F(1));
 	CHECK(player_gpd_config_key("F24") == KEY_F(24));
 	CHECK(player_gpd_config_key("PageDown") == KEY_NPAGE);
+	CHECK(player_gpd_config_key("Shift+Left") == KEY_SLEFT);
+	CHECK(player_gpd_config_key("shift+right") == KEY_SRIGHT);
+	CHECK(player_gpd_config_key("Shift+Up") == -1);
 	CHECK(player_gpd_config_key("Enter") == '\n');
 	CHECK(player_gpd_config_key("?") == '?');
 	CHECK(player_gpd_config_key("F25") == -1);
