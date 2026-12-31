@@ -17,7 +17,7 @@ Terminal player for audio and video, built on ctui.
 ## Usage
 
 ```bash
-player-gpd [--graphics MODE] [--audio OUTPUT] [--no-window] [PATH]
+player-gpd [--graphics MODE] [--audio OUTPUT] [--no-window] [--no-remote] [PATH]
 player-gpd --help
 player-gpd --version
 player-gpd --dump-config
@@ -64,6 +64,9 @@ used. An unknown mode is an error (exit status 2).
 `--audio OUTPUT` chooses what plays the sound: `auto` (SDL, then ALSA; the
 default), `sdl` or `alsa`. The `PLAYER_GPD_AUDIO` environment variable sets
 the default. An unknown output is an error (exit status 2).
+
+`--no-remote` does not follow the [Bluetooth buttons](#bluetooth-buttons)
+for this run, whatever the configuration says.
 
 In the dialog, `Up` and `Down` move, `Enter` opens a folder or chooses a
 file, `Space` chooses the highlighted folder, `Backspace` goes to the parent
