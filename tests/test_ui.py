@@ -778,5 +778,31 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
+    def test_an_address_is_played_without_waveform(self):
+        tone = self.tone("tone.wav", seconds=30)
+        pid, master = self.spawn(args=["file://" + tone])
+        data = self.state(master, b"playing")
+        self.assertIn(b"tone.wav", data)
+        self.assertNotIn(b"Playlist", data)
+        self.assertNotIn("\u2588".encode(), data)  # no waveform
+        os.write(master, b" \x1bOC\x1bOC")
+        self.shows(master, rb"00:02 ")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_picture_of_an_address_is_shown(self):
+        pid, master = self.spawn(args=["file://" + self.film("film.avi")])
+        self.shows(master, PICTURE)
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_an_address_that_cannot_be_read_is_reported(self):
+        pid, master = self.spawn(args=["nosuchscheme://host/a.mp3"])
+        self.state(master, b"stopped")
+        self.shows(master, rb"nosuchscheme://host/a\.mp3|Protocol not found")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
