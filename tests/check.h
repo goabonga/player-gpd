@@ -16,9 +16,18 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 static int check_failures;
 static int check_count;
+
+/* Lets the threads of the module under test work for ms milliseconds. */
+static inline void check_sleep_ms(long ms)
+{
+	struct timespec ts = {ms / 1000, ms % 1000 * 1000000L};
+
+	nanosleep(&ts, NULL);
+}
 
 #define CHECK(expr)                                                            \
 	do {                                                                   \
