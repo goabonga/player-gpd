@@ -193,6 +193,35 @@ static void test_no_window(void)
 	CHECK(strncmp(r.err, "Usage: player-gpd", 17) == 0);
 }
 
+static void test_no_remote(void)
+{
+	const char *args[] = {"player-gpd", "--no-remote", "a.mkv"};
+	const char *both[] = {"player-gpd", "--no-window", "--no-remote"};
+	const char *plain[] = {"player-gpd", "a.mkv"};
+	const char *bad[] = {"player-gpd", "--remote"};
+	const char *help[] = {"player-gpd", "--help"};
+	run r = cli(3, args);
+
+	CHECK(r.status == -1);
+	CHECK(r.options.no_remote && !r.options.no_window);
+	CHECK(r.options.path && !strcmp(r.options.path, "a.mkv"));
+	r = cli(3, both);
+	CHECK(r.status == -1);
+	CHECK(r.options.no_remote && r.options.no_window);
+	CHECK(!r.options.path);
+	r = cli(2, plain);
+	CHECK(r.status == -1);
+	CHECK(!r.options.no_remote);
+	r = cli(2, bad);
+	CHECK(r.status == 2);
+	CHECK(strncmp(r.err, "Usage: player-gpd", 17) == 0);
+	CHECK(strstr(r.err, "[--no-remote]") != NULL);
+	r = cli(2, help);
+	CHECK(r.status == 0);
+	CHECK(strstr(r.out, "[--no-remote] [PATH]") != NULL);
+	CHECK(strstr(r.out, "--no-remote does not follow the buttons") != NULL);
+}
+
 static void test_help(void)
 {
 	const char *args[] = {"player-gpd", "--help"};
@@ -281,6 +310,7 @@ int main(void)
 	test_graphics();
 	test_audio();
 	test_no_window();
+	test_no_remote();
 	test_help();
 	test_dump_config();
 	test_check_config();
