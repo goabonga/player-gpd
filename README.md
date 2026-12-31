@@ -52,6 +52,7 @@ folder, `.` shows the hidden entries and `Esc` cancels.
 | `l` | show or hide the playlist |
 | `k`, `j`, `PageUp`, `PageDown` | choose a track of the playlist |
 | `Enter` | play the chosen track |
+| `Up`, `Down` | volume up, down (the volume of the player itself, 80% at start) |
 
 The keys can be changed in the [configuration](#configuration).
 
@@ -78,7 +79,7 @@ a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`,
 `PageUp`, `PageDown`, `Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an action, except
 `quit`; a key cannot be bound to two actions.
 
-The actions are `help`, `quit`, `open`, `pause`, `seek_back`, `seek_forward`, `restart`, `seek_back_long`, `seek_forward_long`, `next`, `previous`, `playlist`, `track_up`, `track_down`, `page_up`, `page_down`, `play_selected`.
+The actions are `help`, `quit`, `open`, `pause`, `seek_back`, `seek_forward`, `restart`, `seek_back_long`, `seek_forward_long`, `next`, `previous`, `playlist`, `track_up`, `track_down`, `page_up`, `page_down`, `play_selected`, `volume_up`, `volume_down`.
 
 `[theme]` sets the colours (`foreground`, `background`, `bar`, `dark`, `soft`,
 `inactive`, `text`, `green`, `red`, `yellow`, `info`, `green_bright`,
