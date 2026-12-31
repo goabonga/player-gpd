@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.4.0] - 2026-12-31
+
+### Added
+
+- **config**: read what the buttons of a Bluetooth device do (`f6a2d75`)
+- **remote**: follow the buttons bluetooth-gpd tells about (`f13403b`)
+- **ui**: let the buttons of a Bluetooth device drive the playback (`a184189`)
+- **cli**: leave the Bluetooth buttons alone with --no-remote (`2f75bdc`)
+
 ## [0.3.0] - 2026-12-31
 
 ### Added

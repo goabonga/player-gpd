@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "git_head": "50d8b229488d34b97184f3bc76fb71143dc5cfe2",
-  "git_head_short": "50d8b22",
-  "timestamp": "2026-12-31T17:28:45Z",
+  "git_head": "8b7e7563af439d0f0fc0839c76c8a04ba64ed451",
+  "git_head_short": "8b7e756",
+  "timestamp": "2026-12-31T17:55:50Z",
   "components": {
     "player-gpd": {
-      "version": "0.3.0",
-      "tag": "v0.3.0",
+      "version": "0.4.0",
+      "tag": "v0.4.0",
       "tag_sha": null
     }
   }

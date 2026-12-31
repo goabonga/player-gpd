@@ -9,7 +9,7 @@
 
 #include <stdio.h>
 
-#define PLAYER_GPD_VERSION "0.3.0"
+#define PLAYER_GPD_VERSION "0.4.0"
 
 /* What the command line asks of the interface. */
 typedef struct player_gpd_options {
