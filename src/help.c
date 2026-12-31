@@ -19,6 +19,8 @@ static const help_line playback_lines[] = {
     {PLAYER_GPD_ACT_SEEK_BACK, "Seek 1 second back"},
     {PLAYER_GPD_ACT_SEEK_FORWARD, "Seek 1 second forward"},
     {PLAYER_GPD_ACT_RESTART, "Restart the track"},
+    {PLAYER_GPD_ACT_SEEK_BACK_LONG, "Seek 10 seconds back"},
+    {PLAYER_GPD_ACT_SEEK_FORWARD_LONG, "Seek 10 seconds forward"},
 };
 
 static ctui_help_entry general[3];

@@ -34,7 +34,8 @@
 #define TICK_MS 100 /* how long a key is waited for */
 #define KEYS_PER_TURN 64
 #define MESSAGE_SECONDS 5
-#define SEEK_STEP 1.0 /* seconds of a seek key */
+#define SEEK_STEP 1.0  /* seconds of a seek key */
+#define SEEK_LONG 10.0 /* seconds of a long seek key */
 #define MIN_LINES 12
 #define MIN_COLS 40
 #define WAVE_MIN_PEAK 0.005f /* the waveform is raised by 46 dB at most */
@@ -507,6 +508,12 @@ static bool handle(player *p, int key)
 		break;
 	case PLAYER_GPD_ACT_RESTART:
 		seek_by(p, -1e9);
+		break;
+	case PLAYER_GPD_ACT_SEEK_BACK_LONG:
+		seek_by(p, -SEEK_LONG);
+		break;
+	case PLAYER_GPD_ACT_SEEK_FORWARD_LONG:
+		seek_by(p, SEEK_LONG);
 		break;
 	default:
 		break;
