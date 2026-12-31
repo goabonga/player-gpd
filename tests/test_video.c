@@ -176,6 +176,49 @@ static void test_view(void)
 	player_gpd_video_close(v);
 }
 
+static struct {
+	atomic_int calls, width, height, left, right;
+} seen;
+
+static void on_picture(void *arg, const player_gpd_yuv *picture)
+{
+	size_t row = (size_t)(picture->height / 2) * (size_t)picture->pitch[0];
+
+	(void)arg;
+	atomic_store(&seen.width, picture->width);
+	atomic_store(&seen.height, picture->height);
+	atomic_store(&seen.left, picture->plane[0][row + 2]);
+	atomic_store(&seen.right,
+		     picture->plane[0][row + (size_t)picture->width - 3]);
+	atomic_fetch_add(&seen.calls, 1);
+}
+
+static void test_sink(void)
+{
+	atomic_store(&test_time, 0.0);
+	player_gpd_video *v = player_gpd_video_open(halves, test_clock, NULL);
+	CHECK(v != NULL);
+	if (!v)
+		return;
+	player_gpd_video_set_area(v, 8, 8); /* small on the terminal... */
+	player_gpd_video_set_sink(v, on_picture, NULL);
+	for (int i = 0; i < TRIES && atomic_load(&seen.calls) == 0; i++)
+		check_sleep_ms(5);
+	CHECK(atomic_load(&seen.calls) > 0);
+	/* ...full size here */
+	CHECK(atomic_load(&seen.width) == W && atomic_load(&seen.height) == H);
+	/* red is not green */
+	CHECK(atomic_load(&seen.left) != atomic_load(&seen.right));
+
+	/* once the sink is removed, nothing more arrives */
+	player_gpd_video_set_sink(v, NULL, NULL);
+	int calls = atomic_load(&seen.calls);
+	atomic_store(&test_time, 0.5);
+	check_sleep_ms(100);
+	CHECK(atomic_load(&seen.calls) == calls);
+	player_gpd_video_close(v);
+}
+
 static void test_address(void)
 {
 	static uint8_t rgb[PIXELS];
@@ -223,6 +266,7 @@ int main(void)
 	RUN(test_follows_the_clock);
 	RUN(test_seek);
 	RUN(test_view);
+	RUN(test_sink);
 	RUN(test_address);
 	RUN(test_no_picture);
 
