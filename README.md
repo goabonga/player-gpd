@@ -66,8 +66,8 @@ player-gpd --check-config                                 # validate the file
 
 `[keybindings]` binds each action to a shortcut or to a list of up to four:
 a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`,
-`Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Enter`, `Tab`,
-`Space`, `Backspace` or `Delete`. An empty list disables an action, except
+`Down`, `Left`, `Right`, `Shift+Left`, `Shift+Right`, `Home`, `End`,
+`PageUp`, `PageDown`, `Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an action, except
 `quit`; a key cannot be bound to two actions.
 
 The actions are `help`, `quit`, `open`, `pause`, `seek_back`, `seek_forward`, `restart`.
