@@ -17,6 +17,8 @@ typedef struct player_gpd_options {
 	player_gpd_graphics graphics;	/* how the pictures are drawn */
 	player_gpd_audio_backend audio; /* what plays the sound */
 	bool no_window; /* the full screen stays in the terminal */
+	bool no_remote; /* the buttons of the Bluetooth devices are not followed
+			 */
 } player_gpd_options;
 
 /*
