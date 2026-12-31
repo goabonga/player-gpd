@@ -10,6 +10,7 @@
 #include "playlist.h"
 
 #include <ctui/frame.h>
+#include <ctui/list.h>
 #include <ctui/statusbar.h>
 #include <ctui/tabbar.h>
 #include <ctui/text.h>
@@ -39,6 +40,9 @@
 #define RESTART_AFTER 3.0 /* seconds played before previous restarts */
 #define MIN_LINES 12
 #define MIN_COLS 40
+#define PANE_WIDTH 40
+#define PANE_MIN_COLS 80 /* a narrower terminal halves the panel */
+#define PAGE_ROWS 10
 #define WAVE_MIN_PEAK 0.005f /* the waveform is raised by 46 dB at most */
 #define WAVE_FILL 0.7f	     /* height a typical loud point reaches */
 
@@ -55,6 +59,11 @@ typedef struct player {
 	time_t message_until;
 	bool seek_pending; /* keys moved the position: seek at the next tick */
 	double seek_target;
+	bool pane; /* the playlist panel is shown */
+	ctui_list list;
+	ctui_list_item *items; /* one per track, its text owned by labels */
+	char **labels;
+	size_t item_count;
 } player;
 
 static volatile sig_atomic_t stop_requested;
@@ -85,6 +94,53 @@ static void format_time(char *out, size_t size, double seconds)
 			 s % 60);
 	else
 		snprintf(out, size, "%02ld:%02ld", s / 60, s % 60);
+}
+
+static void free_items(player *p)
+{
+	for (size_t i = 0; p->labels && i < p->item_count; i++)
+		free(p->labels[i]);
+	free((void *)p->labels);
+	free(p->items);
+	p->labels = NULL;
+	p->items = NULL;
+	p->item_count = 0;
+	ctui_list_init(&p->list, NULL, 0, false);
+}
+
+/* Rebuilds the list of the panel from the playlist, marking the track
+ * being played. */
+static void rebuild_list(player *p)
+{
+	size_t keep = p->list.selected, n = p->playlist.count;
+
+	free_items(p);
+	if (n == 0)
+		return;
+	p->items = calloc(n, sizeof(*p->items));
+	p->labels = (char **)calloc(n, sizeof(*p->labels));
+	if (!p->items || !p->labels) {
+		free_items(p);
+		return;
+	}
+	for (size_t i = 0; i < n; i++) {
+		const char *name = player_gpd_playlist_basename(
+		    player_gpd_playlist_path(&p->playlist, i));
+		size_t size = strlen(name) + 3;
+		bool playing = p->audio && i == p->playlist.current;
+
+		p->labels[i] = malloc(size);
+		if (!p->labels[i]) {
+			free_items(p);
+			return;
+		}
+		snprintf(p->labels[i], size, "%s%s", playing ? "> " : "  ",
+			 name);
+		p->items[i].text = p->labels[i];
+		p->item_count = i + 1;
+	}
+	ctui_list_init(&p->list, p->items, n, false);
+	ctui_list_select(&p->list, keep < n ? keep : 0);
 }
 
 static void stop_track(player *p)
@@ -146,10 +202,13 @@ static bool play_current(player *p)
 	p->audio = player_gpd_audio_open(path, error, sizeof(error));
 	if (!p->audio) {
 		say(p, true, "%s", error);
+		rebuild_list(p);
 		return false;
 	}
 	p->envelope = player_gpd_envelope_start(path, BUCKETS);
 	player_gpd_audio_set_paused(p->audio, false);
+	rebuild_list(p);
+	ctui_list_select(&p->list, p->playlist.current);
 	return true;
 }
 
@@ -162,8 +221,14 @@ static bool play_from_current(player *p)
 	return true;
 }
 
-/* Plays a file, or the media files of a folder. False, with a message, when
- * nothing can be played. */
+static void play_index(player *p, size_t i)
+{
+	if (player_gpd_playlist_select(&p->playlist, i))
+		play_from_current(p);
+}
+
+/* Plays a file, or the media files of a folder, whose playlist is shown.
+ * False, with a message, when nothing can be played. */
 static bool open_path(player *p, const char *path)
 {
 	struct stat st;
@@ -176,12 +241,15 @@ static bool open_path(player *p, const char *path)
 		if (!player_gpd_playlist_load_dir(&p->playlist, path) ||
 		    p->playlist.count == 0) {
 			say(p, true, "no media file in %s", path);
+			rebuild_list(p);
 			return false;
 		}
 	} else if (!player_gpd_playlist_load_file(&p->playlist, path)) {
 		say(p, true, "%s", "out of memory");
+		rebuild_list(p);
 		return false;
 	}
+	p->pane = S_ISDIR(st.st_mode);
 	return play_from_current(p);
 }
 
@@ -271,6 +339,14 @@ static void normalise(float *shape)
 
 		shape[i] = v > 1.0f ? 1.0f : v < -1.0f ? -1.0f : v;
 	}
+}
+
+/* Columns of the playlist panel, 0 when it is hidden. */
+static int pane_width(const player *p)
+{
+	if (!p->pane)
+		return 0;
+	return COLS >= PANE_MIN_COLS ? PANE_WIDTH : COLS / 2;
 }
 
 /* The bucket of the waveform that is being played. */
@@ -368,9 +444,9 @@ static void draw_idle(const player *p, int y, int x, int width)
 static void draw_main(player *p)
 {
 	layout l = make_layout();
-	int x = 2, w = COLS - 4;
+	int width = COLS - pane_width(p), x = 2, w = width - 4;
 
-	ctui_frame_draw(l.frame_y, 0, l.frame_h, COLS, true, false,
+	ctui_frame_draw(l.frame_y, 0, l.frame_h, width, !p->pane, false,
 			"Now playing");
 	if (!p->audio) {
 		draw_idle(p, l.title_y, x, w);
@@ -395,6 +471,19 @@ static void draw_main(player *p)
 	double position = player_gpd_audio_position(p->audio);
 	draw_waveform(p, &l, x, w, position, info->duration);
 	draw_progress(l.progress_y, x, w, position, info->duration);
+}
+
+static void draw_pane(player *p)
+{
+	layout l = make_layout();
+	int width = pane_width(p), x = COLS - width, height = l.frame_h - 2;
+
+	if (!width)
+		return;
+	ctui_frame_draw(l.frame_y, x, l.frame_h, width, true, false,
+			"Playlist");
+	ctui_list_scroll(&p->list, height);
+	ctui_list_draw(&p->list, l.frame_y + 1, x + 1, width - 2, height);
 }
 
 static const char *state_name(player *p)
@@ -428,11 +517,13 @@ static void draw(player *p)
 		ctui_tabbar_draw(0, &bar);
 		draw_brand(unicode ? BRAND_UNICODE : BRAND_ASCII);
 	}
-	if (LINES >= MIN_LINES && COLS >= MIN_COLS)
+	if (LINES >= MIN_LINES && COLS >= MIN_COLS) {
 		draw_main(p);
-	else if (LINES > 2)
+		draw_pane(p);
+	} else if (LINES > 2) {
 		ctui_put(1, 0, COLS, "Resize the terminal",
 			 ctui_attr(CTUI_PAIR_BODY, false));
+	}
 	if (LINES > 1)
 		ctui_statusbar_draw(LINES - 1, left, count, right, 1);
 	player_gpd_open_draw(&p->open);
@@ -449,20 +540,45 @@ static void show_open(player *p)
 		say(p, true, "%s", "cannot browse files");
 }
 
-/* A click on the waveform seeks to that point of the track. */
+/* Moves the choice of the playlist panel. */
+static void move_choice(player *p, int key)
+{
+	if (p->pane)
+		ctui_list_key(&p->list, key, PAGE_ROWS);
+}
+
+/* A click on a track of the panel plays it; a click on the waveform seeks
+ * to that point of the track. */
 static void click(player *p, int y, int x)
 {
 	layout l = make_layout();
-	int left = 2, width = COLS - 4;
+	int pane = pane_width(p), left = 2, width = COLS - pane - 4;
 
-	if (!p->audio || LINES < MIN_LINES || COLS < MIN_COLS || l.wave_h < 3)
+	if (LINES < MIN_LINES || COLS < MIN_COLS)
 		return;
-	if (y < l.wave_y || y >= l.wave_y + l.wave_h || x < left ||
-	    x >= left + width)
+	if (pane && x >= COLS - pane) {
+		int hit =
+		    ctui_list_hit(&p->list, l.frame_h - 2, y - l.frame_y - 1);
+
+		if (hit >= 0 && x > COLS - pane && x < COLS - 1)
+			play_index(p, (size_t)hit);
+		return;
+	}
+	if (!p->audio || l.wave_h < 3 || y < l.wave_y ||
+	    y >= l.wave_y + l.wave_h || x < left || x >= left + width)
 		return;
 	double duration = player_gpd_audio_info(p->audio)->duration;
 	if (duration > 0)
 		seek_to(p, duration * (x - left) / width);
+}
+
+/* The wheel over the panel moves its choice. */
+static void wheel(player *p, int x, bool up)
+{
+	int pane = pane_width(p);
+
+	if (pane && x >= COLS - pane)
+		move_choice(p, up ? KEY_UP : KEY_DOWN);
 }
 
 static void mouse(player *p)
@@ -480,6 +596,8 @@ static void mouse(player *p)
 				open_path(p, p->open.chosen);
 		} else if (event.bstate & BUTTON1_PRESSED) {
 			click(p, event.y, event.x);
+		} else if (event.bstate & (BUTTON4_PRESSED | BUTTON5_PRESSED)) {
+			wheel(p, event.x, event.bstate & BUTTON4_PRESSED);
 		}
 	}
 }
@@ -536,6 +654,25 @@ static bool handle(player *p, int key)
 		break;
 	case PLAYER_GPD_ACT_PREVIOUS:
 		previous_track(p);
+		break;
+	case PLAYER_GPD_ACT_PLAYLIST:
+		p->pane = !p->pane;
+		break;
+	case PLAYER_GPD_ACT_TRACK_UP:
+		move_choice(p, KEY_UP);
+		break;
+	case PLAYER_GPD_ACT_TRACK_DOWN:
+		move_choice(p, KEY_DOWN);
+		break;
+	case PLAYER_GPD_ACT_PAGE_UP:
+		move_choice(p, KEY_PPAGE);
+		break;
+	case PLAYER_GPD_ACT_PAGE_DOWN:
+		move_choice(p, KEY_NPAGE);
+		break;
+	case PLAYER_GPD_ACT_PLAY_SELECTED:
+		if (p->pane && p->item_count)
+			play_index(p, p->list.selected);
 		break;
 	default:
 		break;
@@ -609,10 +746,12 @@ int player_gpd_run(const player_gpd_options *options)
 		state.config = &config;
 		player_gpd_playlist_init(&state.playlist);
 		player_gpd_open_init(&state.open);
+		ctui_list_init(&state.list, NULL, 0, false);
 		if (options->path)
 			open_path(&state, options->path);
 		status = loop(&state);
 		stop_track(&state);
+		free_items(&state);
 		player_gpd_open_free(&state.open);
 		player_gpd_playlist_free(&state.playlist);
 		player_gpd_help_bind(NULL);

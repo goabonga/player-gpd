@@ -25,11 +25,22 @@ static const help_line playback_lines[] = {
     {PLAYER_GPD_ACT_PREVIOUS, "Previous track, or restart the track"},
 };
 
+static const help_line playlist_lines[] = {
+    {PLAYER_GPD_ACT_PLAYLIST, "Show or hide the playlist"},
+    {PLAYER_GPD_ACT_TRACK_UP, "Previous track of the playlist"},
+    {PLAYER_GPD_ACT_TRACK_DOWN, "Next track of the playlist"},
+    {PLAYER_GPD_ACT_PAGE_UP, "Previous page of the playlist"},
+    {PLAYER_GPD_ACT_PAGE_DOWN, "Next page of the playlist"},
+    {PLAYER_GPD_ACT_PLAY_SELECTED, "Play the chosen track"},
+};
+
 static ctui_help_entry general[3];
 static ctui_help_entry playback[COUNT(playback_lines)];
+static ctui_help_entry playlist[COUNT(playlist_lines)];
 static const ctui_help_group groups[] = {
     {"General", general, COUNT(general)},
     {"Playback", playback, COUNT(playback)},
+    {"Playlist", playlist, COUNT(playlist)},
 };
 
 /* The bound configuration, or the defaults. */
@@ -65,6 +76,7 @@ void player_gpd_help_open(player_gpd_help *help)
 	general[2] =
 	    (ctui_help_entry){c->bindings[PLAYER_GPD_ACT_QUIT].label, "Quit"};
 	fill(playback, playback_lines, COUNT(playback_lines), c);
+	fill(playlist, playlist_lines, COUNT(playlist_lines), c);
 	ctui_helpview_init(&help->view, groups, COUNT(groups));
 	help->view.title = "Keyboard shortcuts";
 	help->open = true;

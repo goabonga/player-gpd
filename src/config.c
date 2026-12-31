@@ -32,6 +32,12 @@ static const action_spec actions[PLAYER_GPD_ACT_COUNT] = {
     [PLAYER_GPD_ACT_SEEK_FORWARD_LONG] = {"seek_forward_long", {"Shift+Right"}},
     [PLAYER_GPD_ACT_NEXT] = {"next", {"n"}},
     [PLAYER_GPD_ACT_PREVIOUS] = {"previous", {"b"}},
+    [PLAYER_GPD_ACT_PLAYLIST] = {"playlist", {"l"}},
+    [PLAYER_GPD_ACT_TRACK_UP] = {"track_up", {"k"}},
+    [PLAYER_GPD_ACT_TRACK_DOWN] = {"track_down", {"j"}},
+    [PLAYER_GPD_ACT_PAGE_UP] = {"page_up", {"PageUp"}},
+    [PLAYER_GPD_ACT_PAGE_DOWN] = {"page_down", {"PageDown"}},
+    [PLAYER_GPD_ACT_PLAY_SELECTED] = {"play_selected", {"Enter"}},
 };
 
 static int normalize(int key)
