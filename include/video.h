@@ -28,6 +28,18 @@ player_gpd_video *player_gpd_video_open(const char *path,
 					player_gpd_video_clock clock,
 					void *arg);
 
+/* A picture at the size of the file, as the planes of a YUV 4:2:0 image
+ * (Y, then U and V at half the width and height, rounded up). */
+typedef struct player_gpd_yuv {
+	int width, height;
+	const uint8_t *plane[3];
+	int pitch[3]; /* bytes from a row to the next, per plane */
+} player_gpd_yuv;
+
+/* Receives each picture on time, from the video thread. The planes are
+ * valid during the call only: copy what is needed. */
+typedef void (*player_gpd_video_sink)(void *arg, const player_gpd_yuv *picture);
+
 /* Stops the thread and frees everything. */
 void player_gpd_video_close(player_gpd_video *video);
 
@@ -35,6 +47,12 @@ void player_gpd_video_close(player_gpd_video *video);
  * keeping its proportions, with an even height. Nothing is published until
  * an area is set. */
 void player_gpd_video_set_area(player_gpd_video *video, int width, int height);
+
+/* Also hands every picture, in full size and without the zoom, to sink (for
+ * a window of the display); the picture on screen is sent again right away.
+ * NULL stops it. Once this returns with NULL, the old sink is not called. */
+void player_gpd_video_set_sink(player_gpd_video *video,
+			       player_gpd_video_sink sink, void *arg);
 
 /* Shows only a part of the picture, magnified: zoom is a percentage (100
  * shows all of it, 200 half of each side) and x, y the centre of the part,

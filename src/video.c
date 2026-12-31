@@ -40,6 +40,12 @@ struct player_gpd_video {
 	atomic_bool seek_flag;
 	_Atomic double seek_to;
 	atomic_int area_w, area_h;
+	pthread_mutex_t sink_lock; /* guards sink and the conversion below */
+	player_gpd_video_sink sink;
+	void *sink_arg;
+	atomic_bool sink_dirty; /* send the picture on screen to the sink */
+	AVFrame *yuv; /* the picture converted to 4:2:0 for the sink */
+	struct SwsContext *yuv_sws;
 	atomic_int view_zoom;	   /* percent, 100 shows the whole picture */
 	atomic_int view_x, view_y; /* centre of the part shown, of VIEW_SPAN */
 
@@ -203,6 +209,53 @@ static void publish(player_gpd_video *v, const AVFrame *frame)
 	av_frame_free(&cropped);
 }
 
+/* The frame as 4:2:0 planes: itself, or its conversion, or NULL. Called
+ * with the sink lock held. */
+static const AVFrame *as_yuv(player_gpd_video *v, const AVFrame *frame)
+{
+	if (frame->format == AV_PIX_FMT_YUV420P)
+		return frame;
+	if (!v->yuv || v->yuv->width != frame->width ||
+	    v->yuv->height != frame->height) {
+		av_frame_free(&v->yuv);
+		v->yuv = av_frame_alloc();
+		if (v->yuv) {
+			v->yuv->format = AV_PIX_FMT_YUV420P;
+			v->yuv->width = frame->width;
+			v->yuv->height = frame->height;
+			if (av_frame_get_buffer(v->yuv, 0) < 0)
+				av_frame_free(&v->yuv);
+		}
+	}
+	v->yuv_sws = sws_getCachedContext(
+	    v->yuv_sws, frame->width, frame->height,
+	    (enum AVPixelFormat)frame->format, frame->width, frame->height,
+	    AV_PIX_FMT_YUV420P, SWS_BILINEAR, NULL, NULL, NULL);
+	if (!v->yuv || !v->yuv_sws || av_frame_make_writable(v->yuv) < 0)
+		return NULL;
+	sws_scale(v->yuv_sws, (const uint8_t *const *)frame->data,
+		  frame->linesize, 0, frame->height, v->yuv->data,
+		  v->yuv->linesize);
+	return v->yuv;
+}
+
+/* Gives the sink the picture at the size of the file. */
+static void emit(player_gpd_video *v, const AVFrame *frame)
+{
+	pthread_mutex_lock(&v->sink_lock);
+	const AVFrame *src = v->sink ? as_yuv(v, frame) : NULL;
+	if (src) {
+		player_gpd_yuv picture = {
+		    src->width,
+		    src->height,
+		    {src->data[0], src->data[1], src->data[2]},
+		    {src->linesize[0], src->linesize[1], src->linesize[2]}};
+
+		v->sink(v->sink_arg, &picture);
+	}
+	pthread_mutex_unlock(&v->sink_lock);
+}
+
 /* Scales the picture on screen again when the area or the view changed. */
 static void refit(player_gpd_video *v)
 {
@@ -210,6 +263,8 @@ static void refit(player_gpd_video *v)
 
 	if (!v->last->data[0])
 		return;
+	if (atomic_exchange(&v->sink_dirty, false))
+		emit(v, v->last);
 	part p = crop_rect(v, v->last->width, v->last->height);
 	if (!fit(v, p.w, p.h, &w, &h))
 		return;
@@ -239,6 +294,7 @@ static bool present(player_gpd_video *v, AVFrame *frame)
 			av_frame_unref(v->last);
 			av_frame_ref(v->last, frame);
 			publish(v, frame);
+			emit(v, frame);
 			return true;
 		}
 		refit(v);
@@ -313,6 +369,8 @@ static void *run(void *arg)
 static void release(player_gpd_video *v)
 {
 	sws_freeContext(v->sws);
+	sws_freeContext(v->yuv_sws);
+	av_frame_free(&v->yuv);
 	av_frame_free(&v->last);
 	av_frame_free(&v->frame);
 	av_packet_free(&v->packet);
@@ -330,6 +388,7 @@ void player_gpd_video_close(player_gpd_video *v)
 	atomic_store(&v->stop, true);
 	pthread_join(v->thread, NULL);
 	pthread_mutex_destroy(&v->lock);
+	pthread_mutex_destroy(&v->sink_lock);
 	release(v);
 }
 
@@ -377,6 +436,7 @@ player_gpd_video *player_gpd_video_open(const char *path,
 	atomic_init(&v->seek_to, 0.0);
 	atomic_init(&v->area_w, 0);
 	atomic_init(&v->area_h, 0);
+	atomic_init(&v->sink_dirty, false);
 	atomic_init(&v->view_zoom, VIEW_WHOLE);
 	atomic_init(&v->view_x, VIEW_SPAN / 2);
 	atomic_init(&v->view_y, VIEW_SPAN / 2);
@@ -387,8 +447,14 @@ player_gpd_video *player_gpd_video_open(const char *path,
 		release(v);
 		return NULL;
 	}
+	if (pthread_mutex_init(&v->sink_lock, NULL) != 0) {
+		pthread_mutex_destroy(&v->lock);
+		release(v);
+		return NULL;
+	}
 	if (pthread_create(&v->thread, NULL, run, v) != 0) {
 		pthread_mutex_destroy(&v->lock);
+		pthread_mutex_destroy(&v->sink_lock);
 		release(v);
 		return NULL;
 	}
@@ -399,6 +465,16 @@ void player_gpd_video_set_area(player_gpd_video *v, int width, int height)
 {
 	atomic_store(&v->area_w, width);
 	atomic_store(&v->area_h, height);
+}
+
+void player_gpd_video_set_sink(player_gpd_video *v, player_gpd_video_sink sink,
+			       void *arg)
+{
+	pthread_mutex_lock(&v->sink_lock);
+	v->sink = sink;
+	v->sink_arg = arg;
+	pthread_mutex_unlock(&v->sink_lock);
+	atomic_store(&v->sink_dirty, sink != NULL);
 }
 
 void player_gpd_video_set_view(player_gpd_video *v, int zoom, int x, int y)
