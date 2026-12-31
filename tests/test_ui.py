@@ -22,6 +22,10 @@ import wave
 BINARY = os.path.abspath(sys.argv.pop(1)) if len(sys.argv) > 1 else "build/player-gpd"
 
 
+# What a picture is drawn with: a sixel or kitty image, or true colour cells.
+PICTURE = rb"\x1bP|\x1b_G|[34]8;2;\d+;\d+;\d+"
+
+
 class UiTests(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.TemporaryDirectory()
@@ -44,13 +48,47 @@ class UiTests(unittest.TestCase):
             f.writeframes(frames)
         return path
 
+    def film(self, name, seconds=30, fps=10, width=64, height=48):
+        """Write an uncompressed AVI of one colour, without sound."""
+        path = os.path.join(self.music, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        image, frames = width * height * 3, int(seconds * fps)
+
+        def u32(*values):
+            return struct.pack(f"<{len(values)}I", *values)
+
+        def u16(*values):
+            return struct.pack(f"<{len(values)}H", *values)
+
+        stream = (b"strlstrh" + u32(56) + b"vidsDIB " + u32(0) + u16(0, 0)
+                  + u32(0, 1, fps, 0, frames, image, 0xFFFFFFFF, 0)
+                  + u16(0, 0, width, height)
+                  + b"strf" + u32(40, 40, width, height) + u16(1, 24)
+                  + u32(0, image, 0, 0, 0, 0))
+        header = (b"hdrlavih"
+                  + u32(56, 1000000 // fps, image * fps, 0, 0x10, frames, 0, 1,
+                        image, width, height, 0, 0, 0, 0)
+                  + b"LIST" + u32(len(stream)) + stream)
+        picture = b"00db" + u32(image) + bytes((90, 30, 200)) * (width * height)
+        index = b"".join(b"00db" + u32(0x10, 4 + n * len(picture), image)
+                         for n in range(frames))
+        with open(path, "wb") as f:
+            f.write(b"RIFF" + u32(4 + 8 + len(header) + 12 + frames * len(picture)
+                                  + 8 + len(index)))
+            f.write(b"AVI LIST" + u32(len(header)) + header)
+            f.write(b"LIST" + u32(4 + frames * len(picture)) + b"movi")
+            for _ in range(frames):
+                f.write(picture)
+            f.write(b"idx1" + u32(len(index)) + index)
+        return path
+
     def configure(self, text):
         folder = os.path.join(self.home.name, "player-gpd")
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, "config.toml"), "w") as f:
             f.write(text)
 
-    def spawn(self, rows=24, columns=80, locale="C.UTF-8", args=()):
+    def spawn(self, rows=24, columns=80, locale="C.UTF-8", args=(), **more):
         self.rows, self.columns = rows, columns
         pid, master = pty.fork()
         if pid == 0:
@@ -59,6 +97,7 @@ class UiTests(unittest.TestCase):
             env = dict(os.environ, TERM="xterm-256color", LC_ALL=locale,
                        XDG_CONFIG_HOME=self.home.name, HOME=self.music,
                        SDL_AUDIODRIVER="dummy")
+            env.update(more)
             os.execve(BINARY, [BINARY, *args], env)
         self.addCleanup(self.reap, pid, master)
         return pid, master
@@ -556,6 +595,62 @@ class UiTests(unittest.TestCase):
         # the left edge of the waveform, which shows seconds 15 to 45
         os.write(master, b"\x1b[<0;3;10M\x1b[<0;3;10m")
         self.shows(master, rb"00:15 ")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
+    def test_a_video_shows_its_picture(self):
+        pid, master = self.spawn(args=[self.film("film.avi")])
+        data = self.shows(master, PICTURE)
+        self.assertIn(b"film.avi", data)
+        self.state(master, b"playing")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_track_without_picture_draws_none(self):
+        pid, master = self.spawn(args=[self.tone("tone.wav", seconds=30)])
+        self.assertNotRegex(self.state(master, b"playing"), PICTURE)
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_seek_keys_move_a_video_by_whole_seconds(self):
+        pid, master = self.spawn(args=[self.film("film.avi")])
+        self.state(master, b"playing")
+        os.write(master, b" ")
+        self.state(master, b"paused")
+        self.shows(master, rb"zoom x16\D")
+        os.write(master, b"\x1bOC" * 3)
+        self.shows(master, rb"00:03 ")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_picture_comes_back_after_a_dialog(self):
+        pid, master = self.spawn(args=[self.film("film.avi")])
+        self.shows(master, PICTURE)
+        os.write(master, b"?")
+        self.shows(master, rb"Keyboard shortcuts")
+        os.write(master, b"\x1b")
+        self.shows(master, PICTURE)
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_folder_mixes_videos_and_tracks(self):
+        self.film("mix/1-film.avi", seconds=5)
+        self.tone("mix/2-tone.wav", seconds=30)
+        pid, master = self.spawn(args=[os.path.join(self.music, "mix")])
+        self.shows(master, PICTURE)
+        os.write(master, b"n")
+        self.shows(master, rb"> 2-tone\.wav")
+        os.write(master, b"b")
+        self.shows(master, PICTURE)
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_track_needs_a_sound_output(self):
+        pid, master = self.spawn(args=[self.tone("tone.wav")],
+                                 SDL_AUDIODRIVER="none-such")
+        self.shows(master, rb"no audio output")
+        self.state(master, b"stopped")
         os.write(master, b"q")
         self.assertEqual(self.wait_exit(pid, master), 0)
 
