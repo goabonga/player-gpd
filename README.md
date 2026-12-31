@@ -17,7 +17,7 @@ Terminal player for audio and video, built on ctui.
 ## Usage
 
 ```bash
-player-gpd [--graphics MODE] [--audio OUTPUT] [PATH]
+player-gpd [--graphics MODE] [--audio OUTPUT] [--no-window] [PATH]
 player-gpd --help
 player-gpd --version
 player-gpd --dump-config
@@ -46,8 +46,8 @@ the player runs on, even from an ssh session or tmux, while the terminal
 goes on as before; `Esc`, `f` or `q` in the window, or the full screen key
 in the terminal, close it, and it stays open from a video to the next. The
 `PLAYER_GPD_DISPLAY` environment variable names the display to use (`:0`
-for X11, `wayland-0` for Wayland). Without a display, the terminal shows
-the picture and its progress alone.
+for X11, `wayland-0` for Wayland). Without a display, or with
+`--no-window`, the terminal shows the picture and its progress alone.
 
 An address is read a piece at a time, without waveform. It is given up
 after ten seconds without data, and the connection is made again when it
