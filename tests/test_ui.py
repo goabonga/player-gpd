@@ -1075,6 +1075,21 @@ class UiTests(unittest.TestCase):
         os.write(master, b"q")
         self.assertEqual(self.wait_exit(pid, master), 0)
 
+    def test_no_remote_leaves_the_buttons_alone(self):
+        daemon = self.daemon()
+        pid, master = self.spawn(rows=50, columns=100,
+                                 args=["--no-remote",
+                                       self.tone("tone.wav", seconds=60)],
+                                 BLUETOOTH_RUNTIME_DIR=daemon.folder)
+        self.state(master, b"playing")
+        self.assertFalse(daemon.accept(timeout=3))
+        os.write(master, b"\x1bOP")
+        self.shows(master, rb"Bluetooth buttons \(off\)")
+        os.write(master, b"\x1b")
+        time.sleep(0.2)  # past the escape delay
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
     def test_the_shortcuts_list_the_buttons_that_are_followed(self):
         self.configure('[remote]\nstop = ""\nrewind = "restart"\n')
         daemon = self.daemon()
