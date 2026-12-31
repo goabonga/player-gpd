@@ -9,7 +9,7 @@
 
 static const char usage[] =
     "Usage: player-gpd [--graphics MODE] [--audio OUTPUT] [--no-window]\n"
-    "                  [PATH]\n"
+    "                  [--no-remote] [PATH]\n"
     "       player-gpd --help | --version | --dump-config | --check-config\n";
 
 static int check_config(FILE *out, FILE *err)
@@ -67,6 +67,8 @@ static int interface_options(int argc, char **argv, player_gpd_options *options,
 			}
 		} else if (strcmp(argv[i], "--no-window") == 0) {
 			options->no_window = true;
+		} else if (strcmp(argv[i], "--no-remote") == 0) {
+			options->no_remote = true;
 		} else if (argv[i][0] != '-' && !options->path) {
 			options->path = argv[i];
 		} else {
@@ -101,7 +103,9 @@ int player_gpd_cli(int argc, char **argv, player_gpd_options *options,
 		      "keeps "
 		      "the full screen in the terminal instead of a window "
 		      "on\nthe display of the machine; PLAYER_GPD_DISPLAY "
-		      "names that display.\nDefaults: F1 "
+		      "names that display.\n--no-remote does not follow the "
+		      "buttons of the Bluetooth audio devices\nthat "
+		      "bluetooth-gpd connects.\nDefaults: F1 "
 		      "or ? shows the "
 		      "shortcuts; q or Ctrl+Q quits.\n",
 		      out);

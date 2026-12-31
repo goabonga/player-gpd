@@ -1239,7 +1239,7 @@ int player_gpd_run(const player_gpd_options *options)
 		ctui_list_init(&state.list, NULL, 0, false);
 		state.volume = VOLUME_START;
 		player_gpd_remote_init(&state.remote);
-		if (config.remote.enabled &&
+		if (config.remote.enabled && !options->no_remote &&
 		    player_gpd_remote_default_path(error, sizeof(error)))
 			player_gpd_remote_start(&state.remote, error);
 		if (options->path)
