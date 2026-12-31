@@ -8,7 +8,8 @@
 #include <string.h>
 
 static const char usage[] =
-    "Usage: player-gpd [--graphics MODE] [--audio OUTPUT] [PATH]\n"
+    "Usage: player-gpd [--graphics MODE] [--audio OUTPUT] [--no-window]\n"
+    "                  [PATH]\n"
     "       player-gpd --help | --version | --dump-config | --check-config\n";
 
 static int check_config(FILE *out, FILE *err)
@@ -64,6 +65,8 @@ static int interface_options(int argc, char **argv, player_gpd_options *options,
 					argv[i]);
 				return 2;
 			}
+		} else if (strcmp(argv[i], "--no-window") == 0) {
+			options->no_window = true;
 		} else if (argv[i][0] != '-' && !options->path) {
 			options->path = argv[i];
 		} else {
@@ -94,7 +97,11 @@ int player_gpd_cli(int argc, char **argv, player_gpd_options *options,
 		      "default.\n--audio OUTPUT plays the sound through auto "
 		      "(SDL, then ALSA; default), sdl\nor alsa; "
 		      "PLAYER_GPD_AUDIO sets the default and "
-		      "PLAYER_GPD_ALSA_DEVICE the\nALSA device.\nDefaults: F1 "
+		      "PLAYER_GPD_ALSA_DEVICE the\nALSA device.\n--no-window "
+		      "keeps "
+		      "the full screen in the terminal instead of a window "
+		      "on\nthe display of the machine; PLAYER_GPD_DISPLAY "
+		      "names that display.\nDefaults: F1 "
 		      "or ? shows the "
 		      "shortcuts; q or Ctrl+Q quits.\n",
 		      out);

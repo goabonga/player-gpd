@@ -94,7 +94,8 @@ typedef struct player {
 	int view_x, view_y; /* centre of the part of the picture shown */
 	bool fullscreen;    /* the picture alone, when there is one */
 	bool window_wanted; /* kept open from a video to the next */
-	bool window_failed; /* no display: the terminal does it */
+	bool window_allowed; /* the command line did not refuse it */
+	bool window_failed;  /* no display: the terminal does it */
 } player;
 
 static volatile sig_atomic_t stop_requested;
@@ -874,7 +875,7 @@ static void toggle_fullscreen(player *p)
 		p->window_wanted = false;
 		return;
 	}
-	if (!p->window_failed) {
+	if (p->window_allowed && !p->window_failed) {
 		if (open_window(p)) {
 			p->window_wanted = true;
 			say(p, false, "%s",
@@ -1178,6 +1179,7 @@ int player_gpd_run(const player_gpd_options *options)
 		/* once, before anything is drawn: nothing left to refresh */
 		wnoutrefresh(state.input);
 		state.video_zoom = VIDEO_WAVE_ZOOM;
+		state.window_allowed = !options->no_window;
 		curs_set(0);
 		set_escdelay(25);
 		mouseinterval(0);

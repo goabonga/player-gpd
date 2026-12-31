@@ -181,10 +181,10 @@ static void test_help(void)
 	run r = cli(2, args);
 
 	CHECK(r.status == 0);
-	CHECK(strncmp(
-		  r.out,
-		  "Usage: player-gpd [--graphics MODE] [--audio OUTPUT] [PATH]",
-		  59) == 0);
+	CHECK(strncmp(r.out,
+		      "Usage: player-gpd [--graphics MODE] [--audio OUTPUT] "
+		      "[--no-window]",
+		      66) == 0);
 	CHECK(r.err[0] == '\0');
 }
 

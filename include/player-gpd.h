@@ -16,6 +16,7 @@ typedef struct player_gpd_options {
 	const char *path; /* the file or the folder to play, or NULL */
 	player_gpd_graphics graphics;	/* how the pictures are drawn */
 	player_gpd_audio_backend audio; /* what plays the sound */
+	bool no_window; /* the full screen stays in the terminal */
 } player_gpd_options;
 
 /*
