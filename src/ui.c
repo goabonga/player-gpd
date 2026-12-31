@@ -470,7 +470,7 @@ static void catch_signals(void)
 	sigaction(SIGHUP, &action, NULL);
 }
 
-int player_gpd_run(void)
+int player_gpd_run(const player_gpd_options *options)
 {
 	static player_gpd_config config;
 	static player state;
@@ -505,6 +505,8 @@ int player_gpd_run(void)
 		state.config = &config;
 		player_gpd_playlist_init(&state.playlist);
 		player_gpd_open_init(&state.open);
+		if (options->path)
+			open_path(&state, options->path);
 		status = loop(&state);
 		stop_track(&state);
 		player_gpd_open_free(&state.open);

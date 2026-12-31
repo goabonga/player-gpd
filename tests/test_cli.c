@@ -38,6 +38,7 @@ static void slurp(FILE *f, char *buf, size_t cap)
 static run cli(int argc, const char *const *args)
 {
 	run r;
+	player_gpd_options options;
 	char *argv[8];
 	FILE *out = tmpfile(), *err = tmpfile();
 
@@ -48,7 +49,7 @@ static run cli(int argc, const char *const *args)
 	for (int i = 0; i < argc; i++)
 		argv[i] = (char *)args[i];
 	argv[argc] = NULL;
-	r.status = player_gpd_cli(argc, argv, out, err);
+	r.status = player_gpd_cli(argc, argv, &options, out, err);
 	slurp(out, r.out, sizeof(r.out));
 	slurp(err, r.err, sizeof(r.err));
 	return r;
