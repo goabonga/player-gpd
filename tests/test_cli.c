@@ -175,6 +175,24 @@ static void test_audio(void)
 	unsetenv("PLAYER_GPD_AUDIO");
 }
 
+static void test_no_window(void)
+{
+	const char *args[] = {"player-gpd", "--no-window", "a.mkv"};
+	const char *plain[] = {"player-gpd", "a.mkv"};
+	const char *bad[] = {"player-gpd", "--window"};
+	run r = cli(3, args);
+
+	CHECK(r.status == -1);
+	CHECK(r.options.no_window);
+	CHECK(r.options.path && !strcmp(r.options.path, "a.mkv"));
+	r = cli(2, plain);
+	CHECK(r.status == -1);
+	CHECK(!r.options.no_window);
+	r = cli(2, bad);
+	CHECK(r.status == 2);
+	CHECK(strncmp(r.err, "Usage: player-gpd", 17) == 0);
+}
+
 static void test_help(void)
 {
 	const char *args[] = {"player-gpd", "--help"};
@@ -262,6 +280,7 @@ int main(void)
 	test_path();
 	test_graphics();
 	test_audio();
+	test_no_window();
 	test_help();
 	test_dump_config();
 	test_check_config();

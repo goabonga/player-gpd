@@ -868,5 +868,20 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
+    def test_no_window_keeps_the_full_screen_in_the_terminal(self):
+        pid, master = self.spawn(args=["--no-window", self.film("film.avi")],
+                                 SDL_VIDEODRIVER="dummy")
+        self.state(master, b"playing")
+        os.write(master, b"f")
+        self.still_running(pid, master)
+        data = self.shows(master, rb"00:0\d ")
+        self.assertNotIn(b"Now playing", data)
+        self.assertNotIn(b"display", data)
+        os.write(master, b"f")
+        self.shows(master, rb"Now playing")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
