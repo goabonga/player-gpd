@@ -805,5 +805,33 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
+    def test_audio_chooses_the_sound_output(self):
+        tone = self.tone("tone.wav", seconds=30)
+        pid, master = self.spawn(args=["--audio", "alsa", tone],
+                                 PLAYER_GPD_ALSA_DEVICE="null")
+        self.shows(master, rb"tone\.wav")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+        pid, master = self.spawn(args=["--audio", "alsa", tone],
+                                 PLAYER_GPD_ALSA_DEVICE="no-such-device")
+        self.shows(master, rb"no audio output \(ALSA no-such-device")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_environment_sets_the_default_sound_output(self):
+        tone = self.tone("tone.wav", seconds=30)
+        pid, master = self.spawn(args=[tone], PLAYER_GPD_AUDIO="alsa",
+                                 PLAYER_GPD_ALSA_DEVICE="no-such-device")
+        self.shows(master, rb"no audio output \(ALSA no-such-device")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+        pid, master = self.spawn(args=["--audio", "sdl", tone],
+                                 PLAYER_GPD_AUDIO="alsa",
+                                 PLAYER_GPD_ALSA_DEVICE="no-such-device")
+        self.state(master, b"playing")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

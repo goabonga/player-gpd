@@ -135,6 +135,46 @@ static void test_graphics(void)
 	unsetenv("PLAYER_GPD_GRAPHICS");
 }
 
+static void test_audio(void)
+{
+	const char *alsa[] = {"player-gpd", "--audio", "alsa", "a.flac"};
+	const char *both[] = {"player-gpd", "--graphics", "kitty", "--audio",
+			      "sdl"};
+	const char *bad[] = {"player-gpd", "--audio", "pulse"};
+	const char *none[] = {"player-gpd", "--audio"};
+	const char *plain[] = {"player-gpd"};
+	run r = cli(4, alsa);
+
+	CHECK(r.status == -1);
+	CHECK(r.options.audio == PLAYER_GPD_AUDIO_ALSA);
+	CHECK(r.options.path && !strcmp(r.options.path, "a.flac"));
+	r = cli(5, both);
+	CHECK(r.status == -1);
+	CHECK(r.options.audio == PLAYER_GPD_AUDIO_SDL);
+	CHECK(r.options.graphics == PLAYER_GPD_GRAPHICS_KITTY);
+	r = cli(1, plain);
+	CHECK(r.options.audio == PLAYER_GPD_AUDIO_AUTO);
+	r = cli(3, bad);
+	CHECK(r.status == 2);
+	CHECK(strstr(r.err, "unknown audio output 'pulse'") != NULL);
+	r = cli(2, none);
+	CHECK(r.status == 2);
+	CHECK(strncmp(r.err, "Usage: player-gpd", 17) == 0);
+
+	/* the environment gives the default, the option has the last word */
+	setenv("PLAYER_GPD_AUDIO", "sdl", 1);
+	r = cli(1, plain);
+	CHECK(r.status == -1);
+	CHECK(r.options.audio == PLAYER_GPD_AUDIO_SDL);
+	r = cli(4, alsa);
+	CHECK(r.options.audio == PLAYER_GPD_AUDIO_ALSA);
+	setenv("PLAYER_GPD_AUDIO", "pulse", 1);
+	r = cli(1, plain);
+	CHECK(r.status == 2);
+	CHECK(strstr(r.err, "unknown PLAYER_GPD_AUDIO 'pulse'") != NULL);
+	unsetenv("PLAYER_GPD_AUDIO");
+}
+
 static void test_help(void)
 {
 	const char *args[] = {"player-gpd", "--help"};
@@ -221,6 +261,7 @@ int main(void)
 	test_interface();
 	test_path();
 	test_graphics();
+	test_audio();
 	test_help();
 	test_dump_config();
 	test_check_config();
