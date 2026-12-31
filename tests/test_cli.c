@@ -97,7 +97,8 @@ static void test_help(void)
 	run r = cli(2, args);
 
 	CHECK(r.status == 0);
-	CHECK(strncmp(r.out, "Usage: player-gpd [PATH]", 24) == 0);
+	CHECK(strncmp(r.out, "Usage: player-gpd [--graphics MODE] [PATH]",
+		      42) == 0);
 	CHECK(r.err[0] == '\0');
 }
 

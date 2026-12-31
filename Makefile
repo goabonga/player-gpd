@@ -90,9 +90,9 @@ $(BUILD)/test_audio: tests/test_audio.c src/audio.c src/decoder.c $(HEADERS) $(T
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
 		$(LDFLAGS) -o $@ tests/test_audio.c src/audio.c src/decoder.c $(LDLIBS)
 
-$(BUILD)/test_cli: tests/test_cli.c src/cli.c $(TEST_DEPS) $(HEADERS) | $(BUILD)
+$(BUILD)/test_cli: tests/test_cli.c src/cli.c src/picture.c $(TEST_DEPS) $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
-		$(LDFLAGS) -o $@ tests/test_cli.c src/cli.c $(TEST_DEPS) $(LDLIBS) $(CXXLIBS)
+		$(LDFLAGS) -o $@ tests/test_cli.c src/cli.c src/picture.c $(TEST_DEPS) $(LDLIBS) $(CXXLIBS)
 
 $(BUILD)/test_config: tests/test_config.c $(TEST_DEPS) $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \

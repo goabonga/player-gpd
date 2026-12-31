@@ -903,6 +903,28 @@ static void catch_signals(void)
 	sigaction(SIGHUP, &action, NULL);
 }
 
+/* How the pictures are drawn when nothing was asked. tmux tells a client
+ * that has sixel that it does, but then draws nothing, so block characters
+ * it is. And when the environment only offers characters, the terminal is
+ * asked whether it has sixel graphics. */
+static player_gpd_graphics choose_graphics(player_gpd_graphics asked)
+{
+	const char *tmux = getenv("TMUX");
+
+	if (asked != PLAYER_GPD_GRAPHICS_AUTO)
+		return asked;
+	if (tmux && *tmux)
+		return PLAYER_GPD_GRAPHICS_SYMBOLS;
+	player_gpd_picture *probe =
+	    player_gpd_picture_new(PLAYER_GPD_GRAPHICS_AUTO);
+	bool plain = probe && !player_gpd_picture_is_graphic(probe);
+
+	player_gpd_picture_free(probe);
+	if (plain && player_gpd_graphics_probe_sixel())
+		return PLAYER_GPD_GRAPHICS_SIXEL;
+	return PLAYER_GPD_GRAPHICS_AUTO;
+}
+
 int player_gpd_run(const player_gpd_options *options)
 {
 	static player_gpd_config config;
@@ -918,6 +940,8 @@ int player_gpd_run(const player_gpd_options *options)
 		fprintf(stderr, "player-gpd: %s\n", error);
 		return 1;
 	}
+	/* before curses takes the terminal, which the choice may ask */
+	player_gpd_graphics graphics = choose_graphics(options->graphics);
 	setlocale(LC_ALL, "");
 	catch_signals();
 	SCREEN *screen = newterm(NULL, stdout, stdin);
@@ -926,7 +950,7 @@ int player_gpd_run(const player_gpd_options *options)
 		return 1;
 	}
 	state.input = newwin(1, 1, 0, 0);
-	state.drawer = player_gpd_picture_new(PLAYER_GPD_GRAPHICS_AUTO);
+	state.drawer = player_gpd_picture_new(graphics);
 	state.render =
 	    state.drawer ? player_gpd_render_start(state.drawer, stdout) : NULL;
 	bool ready = state.input && state.render && raw() != ERR &&

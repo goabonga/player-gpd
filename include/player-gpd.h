@@ -4,6 +4,8 @@
 #ifndef PLAYER_GPD_H
 #define PLAYER_GPD_H
 
+#include "picture.h"
+
 #include <stdio.h>
 
 #define PLAYER_GPD_VERSION "0.2.1"
@@ -11,6 +13,7 @@
 /* What the command line asks of the interface. */
 typedef struct player_gpd_options {
 	const char *path; /* the file or the folder to play, or NULL */
+	player_gpd_graphics graphics; /* how the pictures are drawn */
 } player_gpd_options;
 
 /*

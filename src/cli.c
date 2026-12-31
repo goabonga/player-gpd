@@ -4,10 +4,11 @@
 #include "config.h"
 #include "player-gpd.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 static const char usage[] =
-    "Usage: player-gpd [PATH]\n"
+    "Usage: player-gpd [--graphics MODE] [PATH]\n"
     "       player-gpd --help | --version | --dump-config | --check-config\n";
 
 static int check_config(FILE *out, FILE *err)
@@ -24,12 +25,43 @@ static int check_config(FILE *out, FILE *err)
 	return 0;
 }
 
+/* Reads what the interface is asked: the environment gives the defaults,
+ * the arguments have the last word. -1 to start it, 2 on misuse. */
+static int interface_options(int argc, char **argv, player_gpd_options *options,
+			     FILE *err)
+{
+	const char *env = getenv("PLAYER_GPD_GRAPHICS");
+
+	if (env && *env &&
+	    !player_gpd_graphics_parse(env, &options->graphics)) {
+		fprintf(err, "player-gpd: unknown PLAYER_GPD_GRAPHICS '%s'\n",
+			env);
+		return 2;
+	}
+	for (int i = 1; i < argc; i++) {
+		if (strcmp(argv[i], "--graphics") == 0 && i + 1 < argc) {
+			if (!player_gpd_graphics_parse(argv[++i],
+						       &options->graphics)) {
+				fprintf(err,
+					"player-gpd: unknown graphics mode "
+					"'%s'\n",
+					argv[i]);
+				return 2;
+			}
+		} else if (argv[i][0] != '-' && !options->path) {
+			options->path = argv[i];
+		} else {
+			fputs(usage, err);
+			return 2;
+		}
+	}
+	return -1;
+}
+
 int player_gpd_cli(int argc, char **argv, player_gpd_options *options,
 		   FILE *out, FILE *err)
 {
 	*options = (player_gpd_options){0};
-	if (argc == 1)
-		return -1;
 	if (argc == 2 && strcmp(argv[1], "--version") == 0) {
 		fputs(PLAYER_GPD_VERSION "\n", out);
 		return 0;
@@ -39,7 +71,10 @@ int player_gpd_cli(int argc, char **argv, player_gpd_options *options,
 		fputs(usage, out);
 		fputs("\nTerminal player for audio and video, built on "
 		      "ctui.\nPATH is a file to play, or a folder whose "
-		      "media files are queued.\nDefaults: F1 or ? shows the "
+		      "media files are queued.\n--graphics MODE draws the "
+		      "pictures as auto (default), symbols, sixel,\n"
+		      "sixel-tmux or kitty; PLAYER_GPD_GRAPHICS sets the "
+		      "default.\nDefaults: F1 or ? shows the "
 		      "shortcuts; q or Ctrl+Q quits.\n",
 		      out);
 		return 0;
@@ -50,10 +85,5 @@ int player_gpd_cli(int argc, char **argv, player_gpd_options *options,
 	}
 	if (argc == 2 && strcmp(argv[1], "--check-config") == 0)
 		return check_config(out, err);
-	if (argc == 2 && argv[1][0] != '-') {
-		options->path = argv[1];
-		return -1;
-	}
-	fputs(usage, err);
-	return 2;
+	return interface_options(argc, argv, options, err);
 }
