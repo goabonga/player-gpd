@@ -94,6 +94,17 @@ class UiTests(unittest.TestCase):
         os.write(master, b"q")
         self.assertEqual(self.wait_exit(pid, master), 0)
 
+    def test_the_name_is_shown_once_in_the_footer(self):
+        version = subprocess.run(
+            [BINARY, "--version"], capture_output=True, check=True
+        ).stdout.strip()
+        pid, master = self.spawn()
+        # The version ends the footer, drawn after the header.
+        data = self.read_until(master, version)
+        self.assertEqual(data.count(b"player-gpd"), 1)
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
     def test_the_brand_is_an_ascii_tag_outside_utf8(self):
         pid, master = self.spawn(locale="C")
         data = self.read_until(master, b"player-gpd")
