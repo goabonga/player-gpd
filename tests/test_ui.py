@@ -695,5 +695,58 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 2)
 
 
+    def filming(self):
+        """A video paused at its start."""
+        pid, master = self.spawn(args=[self.film("film.avi")])
+        self.state(master, b"playing")
+        os.write(master, b" ")
+        self.state(master, b"paused")
+        return pid, master
+
+    def test_plus_and_minus_zoom_the_picture_of_a_video(self):
+        pid, master = self.filming()
+        self.shows(master, rb"zoom x1\.00   wave x16\D")
+        os.write(master, b"+")
+        self.shows(master, rb"zoom x1\.25   wave x16\D")
+        os.write(master, b"=" * 9)
+        self.shows(master, rb"zoom x8\.00 ")
+        os.write(master, b"-")
+        self.shows(master, rb"zoom x6\.00 ")
+        os.write(master, b"0")
+        self.shows(master, rb"zoom x1\.00 ")
+        os.write(master, b"-wasd")
+        self.shows(master, rb"zoom x1\.00 ")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_waveform_of_a_video_has_its_own_zoom(self):
+        pid, master = self.filming()
+        os.write(master, b">")
+        self.shows(master, rb"zoom x1\.00   wave x32\D")
+        os.write(master, b"<<")
+        self.shows(master, rb"zoom x1\.00   wave x8\D")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_wave_zoom_keys_zoom_the_waveform_of_a_track(self):
+        pid, master = self.paused()
+        os.write(master, b">>")
+        self.shows(master, rb"zoom x4\D")
+        os.write(master, b"<")
+        self.shows(master, rb"zoom x2\D")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_wheel_over_the_picture_zooms_it(self):
+        pid, master = self.filming()
+        self.restore(master)
+        os.write(master, b"\x1b[<64;40;8M\x1b[<64;40;8M")
+        self.shows(master, rb"zoom x1\.50 ")
+        os.write(master, b"\x1b[<65;40;8M")
+        self.shows(master, rb"zoom x1\.25 ")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

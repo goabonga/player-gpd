@@ -185,6 +185,22 @@ static void test_playback_shortcuts(void)
 	CHECK(strcmp(keys_of(&help, "Playback", "Mute or unmute"), "m") == 0);
 	CHECK(strcmp(keys_of(&help, "View", "Zoom in"), "+ / =") == 0);
 	CHECK(strcmp(keys_of(&help, "View", "Zoom out"), "-") == 0);
+	CHECK(
+	    strcmp(keys_of(&help, "View", "Zoom in on the waveform of a video"),
+		   ">") == 0);
+	CHECK(strcmp(
+		  keys_of(&help, "View", "Zoom out on the waveform of a video"),
+		  "<") == 0);
+	CHECK(strcmp(keys_of(&help, "View", "Move up in the zoomed picture"),
+		     "w") == 0);
+	CHECK(strcmp(keys_of(&help, "View", "Move left in the zoomed picture"),
+		     "a") == 0);
+	CHECK(strcmp(keys_of(&help, "View", "Move down in the zoomed picture"),
+		     "s") == 0);
+	CHECK(strcmp(keys_of(&help, "View", "Move right in the zoomed picture"),
+		     "d") == 0);
+	CHECK(strcmp(keys_of(&help, "View", "Show the whole picture"), "0") ==
+	      0);
 }
 
 static void test_closed_dialog_ignores_events(void)
