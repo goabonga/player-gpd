@@ -41,8 +41,8 @@ BUILD   := build
 
 LIB_OBJ := $(BUILD)/audio.o $(BUILD)/cli.o $(BUILD)/config.o \
 	$(BUILD)/decoder.o $(BUILD)/envelope.o $(BUILD)/help.o \
-	$(BUILD)/open.o $(BUILD)/picture.o $(BUILD)/playlist.o $(BUILD)/ui.o \
-	$(BUILD)/video.o \
+	$(BUILD)/open.o $(BUILD)/picture.o $(BUILD)/playlist.o \
+	$(BUILD)/render.o $(BUILD)/ui.o $(BUILD)/video.o \
 	$(BUILD)/toml_bridge.o
 # What the unit tests link besides their own sources.
 TEST_DEPS := src/config.c $(BUILD)/toml_bridge.o
