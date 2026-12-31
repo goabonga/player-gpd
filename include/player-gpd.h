@@ -6,7 +6,7 @@
 
 #include <stdio.h>
 
-#define PLAYER_GPD_VERSION "0.2.0"
+#define PLAYER_GPD_VERSION "0.2.1"
 
 /*
  * Handles the command line. Returns the exit status of an option that ran,

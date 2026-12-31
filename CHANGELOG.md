@@ -3,6 +3,12 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.2.1] - 2026-12-31
+
+### Fixed
+
+- **ui**: show the brand icon alone in the header (`a24c90e`)
+
 ## [0.2.0] - 2026-12-31
 
 ### Added
