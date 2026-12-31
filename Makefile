@@ -13,9 +13,12 @@ JSON_LIBS = $(shell $(PKG_CONFIG) --libs json-c)
 FFMPEG_PKGS = libavformat libavcodec libavutil libswresample
 FFMPEG_CFLAGS = $(shell $(PKG_CONFIG) --cflags $(FFMPEG_PKGS))
 FFMPEG_LIBS = $(shell $(PKG_CONFIG) --libs $(FFMPEG_PKGS))
+# -isystem keeps clang-tidy and the warnings out of the headers of SDL.
+SDL_CFLAGS = $(patsubst -I%,-isystem%,$(shell $(PKG_CONFIG) --cflags sdl2))
+SDL_LIBS = $(shell $(PKG_CONFIG) --libs sdl2)
 CPPFLAGS += -D_POSIX_C_SOURCE=200809L $(CTUI_CFLAGS) $(JSON_CFLAGS) \
-	$(FFMPEG_CFLAGS)
-LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS) $(FFMPEG_LIBS) -pthread
+	$(FFMPEG_CFLAGS) $(SDL_CFLAGS)
+LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS) $(FFMPEG_LIBS) $(SDL_LIBS) -pthread
 # The C++ runtime of the toml11 bridge, for the programs linked by $(CC).
 CXXLIBS ?= -lstdc++
 CFLAGS  ?= -O2
@@ -32,8 +35,9 @@ HEADERS := $(wildcard include/*.h)
 TEST_HEADERS := $(wildcard tests/*.h)
 BUILD   := build
 
-LIB_OBJ := $(BUILD)/cli.o $(BUILD)/config.o $(BUILD)/decoder.o \
-	$(BUILD)/envelope.o $(BUILD)/help.o $(BUILD)/ui.o $(BUILD)/toml_bridge.o
+LIB_OBJ := $(BUILD)/audio.o $(BUILD)/cli.o $(BUILD)/config.o \
+	$(BUILD)/decoder.o $(BUILD)/envelope.o $(BUILD)/help.o $(BUILD)/ui.o \
+	$(BUILD)/toml_bridge.o
 # What the unit tests link besides their own sources.
 TEST_DEPS := src/config.c $(BUILD)/toml_bridge.o
 
@@ -118,9 +122,9 @@ help: ## Show the targets and the build options.
 		'CXX' 'C++ compiler of the toml11 bridge (g++, or clang++ with CC=clang).' \
 		'CFLAGS' 'C compiler flags (default: -O2 plus the required C11 and thread flags).' \
 		'CXXFLAGS' 'C++ compiler flags (default: -O2 plus the required C++11 flags).' \
-		'CPPFLAGS' 'Preprocessor flags; the ctui, json-c and FFmpeg flags are added.' \
+		'CPPFLAGS' 'Preprocessor flags; the ctui, json-c, FFmpeg and SDL2 flags are added.' \
 		'LDFLAGS' 'Linker flags.' \
-		'LDLIBS' 'Libraries; the ctui, json-c and FFmpeg libraries are added.' \
+		'LDLIBS' 'Libraries; the ctui, json-c, FFmpeg and SDL2 libraries are added.' \
 		'WERROR' 'Flag turning warnings into errors (default: -Werror; empty keeps them warnings).' \
 		'PKG_CONFIG' 'pkg-config executable (default: pkg-config).' \
 		'PREFIX' 'Installation prefix (default: /usr/local).' \
