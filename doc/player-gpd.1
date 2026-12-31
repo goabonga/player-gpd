@@ -33,8 +33,10 @@ background. A file that cannot be played is reported and skipped.
 The picture of a video file is shown in the terminal, in step with the
 sound, above a waveform that starts sixteen times closer, around the play
 position; the seek keys then keep their one second step whatever the zoom.
-A video plays without sound, and says so, when no audio output can be
-opened; a track without picture is then reported and skipped.
+.PP
+The sound goes to SDL, or to the ALSA default device when SDL has no
+output. A video plays without sound, and says so, when no audio output
+can be opened; a track without picture is then reported and skipped.
 .PP
 An address is read a piece at a time, without waveform. It is given up
 after ten seconds without data, and the connection is made again when it
@@ -177,6 +179,9 @@ configuration is invalid.
 Invalid command line or environment; the usage or the reason is printed on
 the standard error.
 .SH "ENVIRONMENT"
+.TP
+.B PLAYER_GPD_ALSA_DEVICE
+The ALSA device that plays the sound; \fBdefault\fR when unset.
 .TP
 .B PLAYER_GPD_GRAPHICS
 The default of \fB\-\-graphics\fR.
