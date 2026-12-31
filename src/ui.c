@@ -10,6 +10,7 @@
 #include "player-gpd.h"
 #include "playlist.h"
 #include "render.h"
+#include "source.h"
 #include "video.h"
 
 #include <ctui/frame.h>
@@ -258,7 +259,10 @@ static bool play_current(player *p)
 		return false;
 	}
 	player_gpd_audio_set_volume(p->audio, p->muted ? 0.0f : p->volume);
-	p->envelope = player_gpd_envelope_start(path, BUCKETS);
+	/* the waveform reads the whole file: not worth it from the network */
+	p->envelope = player_gpd_source_is_url(path)
+			  ? NULL
+			  : player_gpd_envelope_start(path, BUCKETS);
 	player_gpd_audio_set_paused(p->audio, false);
 	if (player_gpd_audio_info(p->audio)->has_video)
 		p->video = player_gpd_video_open(path, audio_clock, p->audio);
@@ -287,12 +291,21 @@ static void play_index(player *p, size_t i)
 		play_from_current(p);
 }
 
-/* Plays a file, or the media files of a folder, whose playlist is shown.
- * False, with a message, when nothing can be played. */
+/* Plays a file or an address, or the media files of a folder, whose
+ * playlist is shown. False, with a message, when nothing can be played. */
 static bool open_path(player *p, const char *path)
 {
 	struct stat st;
 
+	if (player_gpd_source_is_url(path)) {
+		if (!player_gpd_playlist_load_file(&p->playlist, path)) {
+			say(p, true, "%s", "out of memory");
+			rebuild_list(p);
+			return false;
+		}
+		p->pane = false;
+		return play_from_current(p);
+	}
 	if (stat(path, &st) != 0) {
 		say(p, true, "cannot open %s", path);
 		return false;
