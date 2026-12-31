@@ -5,8 +5,10 @@
 """Drive the player-gpd interface in a pseudo-terminal: python3 test_ui.py BINARY."""
 
 import fcntl
+import math
 import os
 import pty
+import re
 import select
 import struct
 import subprocess
@@ -15,6 +17,7 @@ import tempfile
 import termios
 import time
 import unittest
+import wave
 
 BINARY = os.path.abspath(sys.argv.pop(1)) if len(sys.argv) > 1 else "build/player-gpd"
 
@@ -23,6 +26,23 @@ class UiTests(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.TemporaryDirectory()
         self.addCleanup(self.home.cleanup)
+        self.music = os.path.join(self.home.name, "music")
+        os.mkdir(self.music)
+
+    def tone(self, name, seconds=0.3, rate=8000):
+        """Write a WAV file of the music folder and return its path."""
+        path = os.path.join(self.music, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        frames = b"".join(
+            struct.pack("<h", int(12000 * math.sin(2 * math.pi * 440 * i / rate)))
+            for i in range(int(rate * seconds))
+        )
+        with wave.open(path, "wb") as f:
+            f.setnchannels(1)
+            f.setsampwidth(2)
+            f.setframerate(rate)
+            f.writeframes(frames)
+        return path
 
     def configure(self, text):
         folder = os.path.join(self.home.name, "player-gpd")
@@ -31,11 +51,14 @@ class UiTests(unittest.TestCase):
             f.write(text)
 
     def spawn(self, rows=24, columns=80, locale="C.UTF-8"):
+        self.rows, self.columns = rows, columns
         pid, master = pty.fork()
         if pid == 0:
             fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
+            # The dialogs start in the music folder; no sound card is needed.
             env = dict(os.environ, TERM="xterm-256color", LC_ALL=locale,
-                       XDG_CONFIG_HOME=self.home.name)
+                       XDG_CONFIG_HOME=self.home.name, HOME=self.music,
+                       SDL_AUDIODRIVER="dummy")
             os.execve(BINARY, [BINARY], env)
         self.addCleanup(self.reap, pid, master)
         return pid, master
@@ -66,6 +89,31 @@ class UiTests(unittest.TestCase):
             data += chunk
         self.assertIn(needle, data)
         return data
+
+    def shows(self, master, pattern, timeout=10):
+        """Wait for a pattern on a screen that is drawn again whole.
+
+        curses only sends the cells that changed, which can be a part of a
+        word: a new terminal size has the whole screen sent again.
+        """
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            while select.select([master], [], [], 0.05)[0]:
+                os.read(master, 65536)  # what an earlier screen left
+            self.columns += 1 if self.columns % 2 == 0 else -1
+            size = struct.pack("HHHH", self.rows, self.columns, 0, 0)
+            fcntl.ioctl(master, termios.TIOCSWINSZ, size)
+            data, turn = b"", time.monotonic() + 0.3
+            while time.monotonic() < turn and not re.search(pattern, data):
+                if select.select([master], [], [], 0.05)[0]:
+                    data += os.read(master, 65536)
+            if re.search(pattern, data):
+                return data
+        self.fail(f"{pattern!r} not shown")
+
+    def state(self, master, name):
+        """Wait for a state of the playback in the footer."""
+        return self.shows(master, rb"(?<!Now) " + name + rb" ")
 
     def wait_exit(self, pid, master, timeout=10):
         end = time.monotonic() + timeout
@@ -168,6 +216,7 @@ class UiTests(unittest.TestCase):
         pid, master = self.open_help()
         click = f"\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m".encode()
         self.close_and_quit(pid, master, click)
+
     def test_the_configuration_binds_the_shortcuts(self):
         self.configure('[keybindings]\nquit = "x"\nhelp = "h"\n')
         pid, master = self.spawn()
@@ -185,6 +234,83 @@ class UiTests(unittest.TestCase):
         pid, master = self.spawn()
         self.read_until(master, b"colours: unknown configuration table")
         self.assertEqual(self.wait_exit(pid, master), 1)
+
+    def open_dialog(self, key=b"o"):
+        pid, master = self.spawn()
+        self.read_until(master, b"player-gpd")
+        os.write(master, key)
+        self.read_until(master, b"Open file or folder")
+        return pid, master
+
+    def test_o_opens_the_dialog_and_esc_closes_it(self):
+        pid, master = self.open_dialog()
+        self.close_and_quit(pid, master, b"\x1b")
+
+    def test_q_in_the_dialog_closes_it_only(self):
+        pid, master = self.open_dialog()
+        os.write(master, b"q")
+        self.assertTrue(self.still_running(pid, master))
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_close_button_closes_the_dialog(self):
+        helper = os.path.join(os.path.dirname(BINARY), "test_open")
+        result = subprocess.run([helper, "--close", "24", "80"], capture_output=True, check=True)
+        y, x = (int(n) + 1 for n in result.stdout.split())
+        pid, master = self.open_dialog()
+        click = f"\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m".encode()
+        self.close_and_quit(pid, master, click)
+
+    def test_a_chosen_file_is_played_to_its_end(self):
+        self.tone("tone.wav", seconds=1)
+        pid, master = self.open_dialog()
+        os.write(master, b"\n")
+        data = self.state(master, b"playing")
+        self.assertNotIn(b"Open file or folder", data)
+        self.assertIn(b"tone.wav", data)
+        self.state(master, b"ended")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_chosen_folder_is_played_track_after_track(self):
+        self.tone("album/1-first.wav", seconds=1)
+        self.tone("album/2-second.wav", seconds=1)
+        pid, master = self.open_dialog()
+        os.write(master, b" ")
+        self.shows(master, rb"1-first\.wav")
+        self.shows(master, rb"2-second\.wav")
+        self.state(master, b"playing")
+        self.state(master, b"ended")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_file_that_cannot_be_played_is_reported(self):
+        with open(os.path.join(self.music, "notes.txt"), "w") as f:
+            f.write("this is not a media file\n")
+        pid, master = self.open_dialog()
+        os.write(master, b"\n")
+        self.shows(master, rb"notes\.txt:")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_folder_without_media_is_reported(self):
+        os.mkdir(os.path.join(self.music, "empty"))
+        pid, master = self.open_dialog()
+        os.write(master, b" ")
+        self.shows(master, rb"no media file in")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_configuration_binds_the_open_key(self):
+        self.configure('[keybindings]\nopen = "p"\n')
+        pid, master = self.open_dialog(b"p")
+        self.close_and_quit(pid, master, b"\x1b")
+
+    def test_the_terminate_signal_restores_the_terminal(self):
+        pid, master = self.spawn()
+        self.read_until(master, b"player-gpd")
+        os.kill(pid, 15)
+        self.assertEqual(self.wait_exit(pid, master), 0)
 
 
 if __name__ == "__main__":

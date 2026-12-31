@@ -126,6 +126,32 @@ static void test_bound_shortcuts(void)
 	CHECK(strcmp(help.view.groups[0].entries[0].keys, "F1 / ?") == 0);
 }
 
+/* The keys listed for the line of a group that has this description. */
+static const char *keys_of(const player_gpd_help *help, const char *group,
+			   const char *description)
+{
+	for (size_t g = 0; g < help->view.group_count; g++) {
+		const ctui_help_group *entries = &help->view.groups[g];
+
+		if (strcmp(entries->title, group) != 0)
+			continue;
+		for (size_t i = 0; i < entries->count; i++)
+			if (!strcmp(entries->entries[i].description,
+				    description))
+				return entries->entries[i].keys;
+	}
+	return "(missing)";
+}
+
+static void test_playback_shortcuts(void)
+{
+	player_gpd_help help;
+
+	player_gpd_help_open(&help);
+	CHECK(strcmp(keys_of(&help, "Playback", "Open a file or a folder"),
+		     "o") == 0);
+}
+
 static void test_closed_dialog_ignores_events(void)
 {
 	player_gpd_help help = {0};
@@ -152,6 +178,7 @@ int main(int argc, char **argv)
 	test_close_button();
 	test_other_clicks_and_wheel_keep_it_open();
 	test_bound_shortcuts();
+	test_playback_shortcuts();
 	test_closed_dialog_ignores_events();
 	if (failures) {
 		fprintf(stderr, "%d check(s) failed\n", failures);
