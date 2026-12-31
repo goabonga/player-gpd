@@ -12,6 +12,7 @@
 #include "render.h"
 #include "source.h"
 #include "video.h"
+#include "window.h"
 
 #include <ctui/frame.h>
 #include <ctui/list.h>
@@ -72,6 +73,7 @@ typedef struct player {
 	player_gpd_picture *drawer; /* turns it into terminal sequences */
 	player_gpd_render *render;  /* draws it, in a thread, outside curses */
 	WINDOW *input;		    /* the keys are read here, see loop() */
+	player_gpd_window *window;  /* the picture on the display */
 	bool covered;		    /* a dialog was over the picture */
 	float shape[SHAPE];
 	char message[256];
@@ -91,6 +93,8 @@ typedef struct player {
 	int view_level;	    /* index in view_zoom of the magnified picture */
 	int view_x, view_y; /* centre of the part of the picture shown */
 	bool fullscreen;    /* the picture alone, when there is one */
+	bool window_wanted; /* kept open from a video to the next */
+	bool window_failed; /* no display: the terminal does it */
 } player;
 
 static volatile sig_atomic_t stop_requested;
@@ -183,6 +187,38 @@ static double audio_clock(void *arg)
 	return player_gpd_audio_position(arg);
 }
 
+/* The picture of the video goes to the window as well, when there is one. */
+static void feed_window(player *p)
+{
+	if (p->video && p->window)
+		player_gpd_video_set_sink(p->video, player_gpd_window_sink,
+					  p->window);
+}
+
+static void close_window(player *p)
+{
+	/* before the window it feeds goes away */
+	if (p->video)
+		player_gpd_video_set_sink(p->video, NULL, NULL);
+	player_gpd_window_close(p->window);
+	p->window = NULL;
+}
+
+/* Opens the window on the display of the machine; false when it cannot
+ * be. */
+static bool open_window(player *p)
+{
+	char error[200];
+
+	p->window = player_gpd_window_open("player-gpd", error, sizeof(error));
+	if (!p->window) {
+		p->window_failed = true;
+		return false;
+	}
+	feed_window(p);
+	return true;
+}
+
 static void stop_track(player *p)
 {
 	bool had_picture = p->video != NULL;
@@ -269,6 +305,11 @@ static bool play_current(player *p)
 	p->view_level = 0;
 	p->view_x = VIEW_CENTRE;
 	p->view_y = VIEW_CENTRE;
+	if (p->window_wanted && p->video && !p->window)
+		open_window(p);
+	else if (p->window && !p->video)
+		close_window(p); /* nothing to show: back with a video */
+	feed_window(p);
 	if (player_gpd_audio_warning(p->audio)[0])
 		say(p, true, "%s", player_gpd_audio_warning(p->audio));
 	rebuild_list(p);
@@ -434,10 +475,15 @@ static void previous_track(player *p)
 		play_from_current(p);
 }
 
-/* What time brings: the keys that moved the position take effect, the
- * message expires, and the track that ended gives way to the next one. */
+/* What time brings: a window that was closed goes away, the keys that
+ * moved the position take effect, the message expires, and the track that ended
+ * gives way to the next one. */
 static void tick(player *p)
 {
+	if (p->window && player_gpd_window_closed(p->window)) {
+		close_window(p);
+		p->window_wanted = false;
+	}
 	if (p->seek_pending && p->audio)
 		seek_to(p, p->seek_target);
 	if (p->message[0] && time(NULL) >= p->message_until)
@@ -816,10 +862,29 @@ static void set_fullscreen(player *p, bool on)
 	repaint(p);
 }
 
+/* Full screen: on the display of the machine when there is one (the
+ * terminal goes on showing the picture, so it works from an ssh session),
+ * else the terminal shows the picture alone. */
 static void toggle_fullscreen(player *p)
 {
-	if (p->video)
-		set_fullscreen(p, !p->fullscreen);
+	if (!p->video)
+		return;
+	if (p->window) {
+		close_window(p);
+		p->window_wanted = false;
+		return;
+	}
+	if (!p->window_failed) {
+		if (open_window(p)) {
+			p->window_wanted = true;
+			say(p, false, "%s",
+			    "full screen on the display of the machine");
+			return;
+		}
+		say(p, false, "%s",
+		    "no display on this machine: full screen in the terminal");
+	}
+	set_fullscreen(p, !p->fullscreen);
 }
 
 static void show_open(player *p)
@@ -1127,6 +1192,7 @@ int player_gpd_run(const player_gpd_options *options)
 		if (options->path)
 			open_path(&state, options->path);
 		status = loop(&state);
+		close_window(&state);
 		stop_track(&state);
 		free_items(&state);
 		player_gpd_open_free(&state.open);

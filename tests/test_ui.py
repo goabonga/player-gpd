@@ -96,7 +96,7 @@ class UiTests(unittest.TestCase):
             # The dialogs start in the music folder; no sound card is needed.
             env = dict(os.environ, TERM="xterm-256color", LC_ALL=locale,
                        XDG_CONFIG_HOME=self.home.name, HOME=self.music,
-                       SDL_AUDIODRIVER="dummy")
+                       SDL_AUDIODRIVER="dummy", SDL_VIDEODRIVER="none-such")
             env.update(more)
             os.execve(BINARY, [BINARY, *args], env)
         self.addCleanup(self.reap, pid, master)
