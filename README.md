@@ -11,7 +11,7 @@ Terminal player for audio and video, built on ctui.
 - a C11 compiler (gcc or clang) and a C++11 compiler (g++ or clang++);
 - [ctui](https://github.com/goabonga/ctui) >= 0.2.0, ncursesw, json-c,
   toml11, FFmpeg (libavformat, libavcodec, libavutil, libswresample,
-  libswscale), SDL2 and chafa, found with `pkg-config`;
+  libswscale), SDL2, chafa and alsa-lib, found with `pkg-config`;
 - Python 3 for the interface tests.
 
 ## Usage
@@ -35,8 +35,11 @@ that cannot be played is reported and skipped.
 The picture of a video file is shown in the terminal, in step with the
 sound, above a waveform that starts sixteen times closer, around the play
 position; the seek keys then keep their one second step whatever the zoom.
-A video plays without sound, and says so, when no audio output can be
-opened; a track without picture is then reported and skipped.
+
+The sound goes to SDL, or to the ALSA default device when SDL has no
+output; the `PLAYER_GPD_ALSA_DEVICE` environment variable names another
+ALSA device. A video plays without sound, and says so, when no audio output
+can be opened; a track without picture is then reported and skipped.
 
 An address is read a piece at a time, without waveform. It is given up
 after ten seconds without data, and the connection is made again when it
