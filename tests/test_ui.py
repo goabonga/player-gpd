@@ -413,5 +413,39 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
+    def album(self, seconds=30):
+        """The interface started on a folder of three tracks."""
+        for name in ("1-first", "2-second", "3-third"):
+            self.tone(f"album/{name}.wav", seconds=seconds)
+        pid, master = self.spawn(args=[os.path.join(self.music, "album")])
+        self.shows(master, rb"1-first\.wav")
+        return pid, master
+
+    def test_n_and_b_move_between_the_tracks(self):
+        pid, master = self.album()
+        os.write(master, b"n")
+        self.shows(master, rb"2-second\.wav")
+        os.write(master, b"nn")
+        self.shows(master, rb"3-third\.wav")
+        os.write(master, b"b")
+        self.shows(master, rb"2-second\.wav")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_b_restarts_a_track_that_played_for_a_while(self):
+        pid, master = self.album()
+        os.write(master, b"n ")
+        self.state(master, b"paused")
+        os.write(master, b"\x1b[1;2C")
+        self.shows(master, rb"00:10 ")
+        os.write(master, b"b")
+        data = self.shows(master, rb"00:00 ")
+        self.assertIn(b"2-second.wav", data)
+        os.write(master, b"b")
+        self.shows(master, rb"1-first\.wav")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -162,6 +162,10 @@ static void test_playback_shortcuts(void)
 		     "Shift+Left") == 0);
 	CHECK(strcmp(keys_of(&help, "Playback", "Seek 10 seconds forward"),
 		     "Shift+Right") == 0);
+	CHECK(strcmp(keys_of(&help, "Playback", "Next track"), "n") == 0);
+	CHECK(strcmp(keys_of(&help, "Playback",
+			     "Previous track, or restart the track"),
+		     "b") == 0);
 }
 
 static void test_closed_dialog_ignores_events(void)
