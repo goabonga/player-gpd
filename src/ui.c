@@ -969,27 +969,10 @@ static void mouse(player *p)
 	}
 }
 
-/* Applies a key; false once the user asked to quit. */
-static bool handle(player *p, int key)
+/* Does what an action asks; false once the user asked to quit. */
+static bool act(player *p, player_gpd_action action)
 {
-	if (key == KEY_RESIZE) {
-		repaint(p);
-		return true;
-	}
-	if (key == KEY_MOUSE) {
-		mouse(p);
-		return true;
-	}
-	if (p->help.open) {
-		player_gpd_help_key(&p->help, key, LINES, COLS);
-		return true;
-	}
-	if (p->open.open) {
-		if (player_gpd_open_key(&p->open, key, LINES, COLS))
-			open_path(p, p->open.chosen);
-		return true;
-	}
-	switch (player_gpd_config_action(p->config, key)) {
+	switch (action) {
 	case PLAYER_GPD_ACT_HELP:
 		player_gpd_help_open(&p->help);
 		break;
@@ -1084,6 +1067,29 @@ static bool handle(player *p, int key)
 		break;
 	}
 	return true;
+}
+
+/* Applies a key; false once the user asked to quit. */
+static bool handle(player *p, int key)
+{
+	if (key == KEY_RESIZE) {
+		repaint(p);
+		return true;
+	}
+	if (key == KEY_MOUSE) {
+		mouse(p);
+		return true;
+	}
+	if (p->help.open) {
+		player_gpd_help_key(&p->help, key, LINES, COLS);
+		return true;
+	}
+	if (p->open.open) {
+		if (player_gpd_open_key(&p->open, key, LINES, COLS))
+			open_path(p, p->open.chosen);
+		return true;
+	}
+	return act(p, player_gpd_config_action(p->config, key));
 }
 
 /* Keys are read through a window of their own: reading from the screen
