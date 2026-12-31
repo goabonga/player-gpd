@@ -71,8 +71,8 @@ $(BUILD):
 TESTS := $(BUILD)/test_audio $(BUILD)/test_cli $(BUILD)/test_config \
 	$(BUILD)/test_decoder $(BUILD)/test_envelope $(BUILD)/test_help \
 	$(BUILD)/test_open $(BUILD)/test_picture $(BUILD)/test_playlist \
-	$(BUILD)/test_render $(BUILD)/test_source $(BUILD)/test_video \
-	$(BUILD)/test_window
+	$(BUILD)/test_remote $(BUILD)/test_render $(BUILD)/test_source \
+	$(BUILD)/test_video $(BUILD)/test_window
 
 test: $(TESTS) $(BUILD)/player-gpd ## Run the unit, interface and install tests.
 	$(BUILD)/test_audio
@@ -84,6 +84,7 @@ test: $(TESTS) $(BUILD)/player-gpd ## Run the unit, interface and install tests.
 	$(BUILD)/test_open
 	$(BUILD)/test_picture
 	$(BUILD)/test_playlist
+	$(BUILD)/test_remote
 	$(BUILD)/test_render
 	$(BUILD)/test_source
 	$(BUILD)/test_video
@@ -126,6 +127,10 @@ $(BUILD)/test_picture: tests/test_picture.c src/picture.c $(HEADERS) $(TEST_HEAD
 $(BUILD)/test_playlist: tests/test_playlist.c src/playlist.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
 		$(LDFLAGS) -o $@ tests/test_playlist.c src/playlist.c $(LDLIBS)
+
+$(BUILD)/test_remote: tests/test_remote.c src/remote.c $(TEST_DEPS) $(HEADERS) $(TEST_HEADERS) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
+		$(LDFLAGS) -o $@ tests/test_remote.c src/remote.c $(TEST_DEPS) $(LDLIBS) $(CXXLIBS)
 
 $(BUILD)/test_render: tests/test_render.c src/render.c src/picture.c src/video.c src/source.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
