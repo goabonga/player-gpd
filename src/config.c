@@ -30,6 +30,8 @@ static const action_spec actions[PLAYER_GPD_ACT_COUNT] = {
     [PLAYER_GPD_ACT_RESTART] = {"restart", {"Home"}},
     [PLAYER_GPD_ACT_SEEK_BACK_LONG] = {"seek_back_long", {"Shift+Left"}},
     [PLAYER_GPD_ACT_SEEK_FORWARD_LONG] = {"seek_forward_long", {"Shift+Right"}},
+    [PLAYER_GPD_ACT_NEXT] = {"next", {"n"}},
+    [PLAYER_GPD_ACT_PREVIOUS] = {"previous", {"b"}},
 };
 
 static int normalize(int key)

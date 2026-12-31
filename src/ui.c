@@ -34,8 +34,9 @@
 #define TICK_MS 100 /* how long a key is waited for */
 #define KEYS_PER_TURN 64
 #define MESSAGE_SECONDS 5
-#define SEEK_STEP 1.0  /* seconds of a seek key */
-#define SEEK_LONG 10.0 /* seconds of a long seek key */
+#define SEEK_STEP 1.0	  /* seconds of a seek key */
+#define SEEK_LONG 10.0	  /* seconds of a long seek key */
+#define RESTART_AFTER 3.0 /* seconds played before previous restarts */
 #define MIN_LINES 12
 #define MIN_COLS 40
 #define WAVE_MIN_PEAK 0.005f /* the waveform is raised by 46 dB at most */
@@ -182,6 +183,21 @@ static bool open_path(player *p, const char *path)
 		return false;
 	}
 	return play_from_current(p);
+}
+
+static void next_track(player *p)
+{
+	if (player_gpd_playlist_next(&p->playlist))
+		play_from_current(p);
+}
+
+/* Like most players: a track that played for a while restarts first. */
+static void previous_track(player *p)
+{
+	if (p->audio && player_gpd_audio_position(p->audio) > RESTART_AFTER)
+		seek_to(p, 0);
+	else if (player_gpd_playlist_prev(&p->playlist))
+		play_from_current(p);
 }
 
 /* What time brings: the keys that moved the position take effect, the
@@ -514,6 +530,12 @@ static bool handle(player *p, int key)
 		break;
 	case PLAYER_GPD_ACT_SEEK_FORWARD_LONG:
 		seek_by(p, SEEK_LONG);
+		break;
+	case PLAYER_GPD_ACT_NEXT:
+		next_track(p);
+		break;
+	case PLAYER_GPD_ACT_PREVIOUS:
+		previous_track(p);
 		break;
 	default:
 		break;
