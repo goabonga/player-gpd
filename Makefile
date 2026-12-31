@@ -68,7 +68,8 @@ $(BUILD):
 # Disable them with `make test SANITIZE=` where the platform rejects them.
 TESTS := $(BUILD)/test_audio $(BUILD)/test_cli $(BUILD)/test_config \
 	$(BUILD)/test_decoder $(BUILD)/test_envelope $(BUILD)/test_help \
-	$(BUILD)/test_open $(BUILD)/test_playlist $(BUILD)/test_video
+	$(BUILD)/test_open $(BUILD)/test_picture $(BUILD)/test_playlist \
+	$(BUILD)/test_video
 
 test: $(TESTS) $(BUILD)/player-gpd ## Run the unit, interface and install tests.
 	$(BUILD)/test_audio
@@ -78,6 +79,7 @@ test: $(TESTS) $(BUILD)/player-gpd ## Run the unit, interface and install tests.
 	$(BUILD)/test_envelope
 	$(BUILD)/test_help
 	$(BUILD)/test_open
+	$(BUILD)/test_picture
 	$(BUILD)/test_playlist
 	$(BUILD)/test_video
 	$(PYTHON) tests/test_ui.py $(BUILD)/player-gpd
@@ -110,6 +112,10 @@ $(BUILD)/test_help: tests/test_help.c src/help.c $(TEST_DEPS) $(HEADERS) | $(BUI
 $(BUILD)/test_open: tests/test_open.c src/open.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
 		$(LDFLAGS) -o $@ tests/test_open.c src/open.c $(LDLIBS)
+
+$(BUILD)/test_picture: tests/test_picture.c src/picture.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
+		$(LDFLAGS) -o $@ tests/test_picture.c src/picture.c $(LDLIBS)
 
 $(BUILD)/test_playlist: tests/test_playlist.c src/playlist.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
