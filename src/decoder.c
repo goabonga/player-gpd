@@ -2,6 +2,7 @@
 /* Copyright (c) 2026 Chris <goabonga@pm.me> */
 
 #include "decoder.h"
+#include "source.h"
 
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -151,7 +152,7 @@ player_gpd_decoder *player_gpd_decoder_open(const char *path, char *error,
 		return NULL;
 	}
 	const AVCodec *codec = NULL;
-	int rc = avformat_open_input(&d->format, path, NULL, NULL);
+	int rc = player_gpd_source_open(&d->format, path);
 	if (rc < 0) {
 		fail(error, cap, path, rc);
 		goto error;

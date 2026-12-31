@@ -42,7 +42,7 @@ BUILD   := build
 LIB_OBJ := $(BUILD)/audio.o $(BUILD)/cli.o $(BUILD)/config.o \
 	$(BUILD)/decoder.o $(BUILD)/envelope.o $(BUILD)/help.o \
 	$(BUILD)/open.o $(BUILD)/picture.o $(BUILD)/playlist.o \
-	$(BUILD)/render.o $(BUILD)/ui.o $(BUILD)/video.o \
+	$(BUILD)/render.o $(BUILD)/source.o $(BUILD)/ui.o $(BUILD)/video.o \
 	$(BUILD)/toml_bridge.o
 # What the unit tests link besides their own sources.
 TEST_DEPS := src/config.c $(BUILD)/toml_bridge.o
@@ -86,9 +86,9 @@ test: $(TESTS) $(BUILD)/player-gpd ## Run the unit, interface and install tests.
 	$(PYTHON) tests/test_ui.py $(BUILD)/player-gpd
 	sh tests/test-install.sh
 
-$(BUILD)/test_audio: tests/test_audio.c src/audio.c src/decoder.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
+$(BUILD)/test_audio: tests/test_audio.c src/audio.c src/decoder.c src/source.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
-		$(LDFLAGS) -o $@ tests/test_audio.c src/audio.c src/decoder.c $(LDLIBS)
+		$(LDFLAGS) -o $@ tests/test_audio.c src/audio.c src/decoder.c src/source.c $(LDLIBS)
 
 $(BUILD)/test_cli: tests/test_cli.c src/cli.c src/picture.c $(TEST_DEPS) $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
@@ -98,13 +98,13 @@ $(BUILD)/test_config: tests/test_config.c $(TEST_DEPS) $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
 		$(LDFLAGS) -o $@ tests/test_config.c $(TEST_DEPS) $(LDLIBS) $(CXXLIBS)
 
-$(BUILD)/test_decoder: tests/test_decoder.c src/decoder.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
+$(BUILD)/test_decoder: tests/test_decoder.c src/decoder.c src/source.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
-		$(LDFLAGS) -o $@ tests/test_decoder.c src/decoder.c $(LDLIBS)
+		$(LDFLAGS) -o $@ tests/test_decoder.c src/decoder.c src/source.c $(LDLIBS)
 
-$(BUILD)/test_envelope: tests/test_envelope.c src/envelope.c src/decoder.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
+$(BUILD)/test_envelope: tests/test_envelope.c src/envelope.c src/decoder.c src/source.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
-		$(LDFLAGS) -o $@ tests/test_envelope.c src/envelope.c src/decoder.c $(LDLIBS)
+		$(LDFLAGS) -o $@ tests/test_envelope.c src/envelope.c src/decoder.c src/source.c $(LDLIBS)
 
 $(BUILD)/test_help: tests/test_help.c src/help.c $(TEST_DEPS) $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
