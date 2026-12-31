@@ -2,7 +2,7 @@
 /* Copyright (c) 2026 Chris <goabonga@pm.me> */
 
 /*
- * audio.h - playback of the audio of a media file through SDL2.
+ * audio.h - playback of the audio of a media file through SDL2 or ALSA.
  *
  * An audio object owns a decoder and an output device. The device callback
  * pulls frames from the decoder, so decoding never blocks the interface.
@@ -18,6 +18,20 @@
 #include <stddef.h>
 
 typedef struct player_gpd_audio player_gpd_audio;
+
+/* Which output plays the sound: auto tries SDL, then ALSA. */
+typedef enum player_gpd_audio_backend {
+	PLAYER_GPD_AUDIO_AUTO = 0,
+	PLAYER_GPD_AUDIO_SDL,
+	PLAYER_GPD_AUDIO_ALSA /* "default", or $PLAYER_GPD_ALSA_DEVICE */
+} player_gpd_audio_backend;
+
+/* Parses "auto", "sdl" or "alsa". */
+bool player_gpd_audio_backend_parse(const char *name,
+				    player_gpd_audio_backend *out);
+
+/* Chooses the output of the tracks opened from now on. */
+void player_gpd_audio_set_backend(player_gpd_audio_backend backend);
 
 /* Opens path and its output device, paused at the start. A video whose sound
  * cannot be played opens anyway, silently; player_gpd_audio_warning() says

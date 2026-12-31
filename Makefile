@@ -14,15 +14,17 @@ FFMPEG_PKGS = libavformat libavcodec libavutil libswresample libswscale
 FFMPEG_CFLAGS = $(shell $(PKG_CONFIG) --cflags $(FFMPEG_PKGS))
 FFMPEG_LIBS = $(shell $(PKG_CONFIG) --libs $(FFMPEG_PKGS))
 # -isystem keeps clang-tidy and the warnings out of the headers of SDL, of
-# chafa and of the GLib it is built on.
+# chafa, of the GLib it is built on and of alsa-lib.
 SDL_CFLAGS = $(patsubst -I%,-isystem%,$(shell $(PKG_CONFIG) --cflags sdl2))
 SDL_LIBS = $(shell $(PKG_CONFIG) --libs sdl2)
 CHAFA_CFLAGS = $(patsubst -I%,-isystem%,$(shell $(PKG_CONFIG) --cflags chafa))
 CHAFA_LIBS = $(shell $(PKG_CONFIG) --libs chafa)
+ALSA_CFLAGS = $(patsubst -I%,-isystem%,$(shell $(PKG_CONFIG) --cflags alsa))
+ALSA_LIBS = $(shell $(PKG_CONFIG) --libs alsa)
 CPPFLAGS += -D_POSIX_C_SOURCE=200809L $(CTUI_CFLAGS) $(JSON_CFLAGS) \
-	$(FFMPEG_CFLAGS) $(SDL_CFLAGS) $(CHAFA_CFLAGS)
+	$(FFMPEG_CFLAGS) $(SDL_CFLAGS) $(CHAFA_CFLAGS) $(ALSA_CFLAGS)
 LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS) $(FFMPEG_LIBS) $(SDL_LIBS) \
-	$(CHAFA_LIBS) -pthread
+	$(CHAFA_LIBS) $(ALSA_LIBS) -pthread
 # The C++ runtime of the toml11 bridge, for the programs linked by $(CC).
 CXXLIBS ?= -lstdc++
 CFLAGS  ?= -O2
@@ -165,9 +167,9 @@ help: ## Show the targets and the build options.
 		'CXX' 'C++ compiler of the toml11 bridge (g++, or clang++ with CC=clang).' \
 		'CFLAGS' 'C compiler flags (default: -O2 plus the required C11 and thread flags).' \
 		'CXXFLAGS' 'C++ compiler flags (default: -O2 plus the required C++11 flags).' \
-		'CPPFLAGS' 'Preprocessor flags; the ctui, json-c, FFmpeg, SDL2 and chafa flags are added.' \
+		'CPPFLAGS' 'Preprocessor flags; the ctui, json-c, FFmpeg, SDL2, chafa and ALSA flags are added.' \
 		'LDFLAGS' 'Linker flags.' \
-		'LDLIBS' 'Libraries; the ctui, json-c, FFmpeg, SDL2 and chafa libraries are added.' \
+		'LDLIBS' 'Libraries; the ctui, json-c, FFmpeg, SDL2, chafa and ALSA libraries are added.' \
 		'WERROR' 'Flag turning warnings into errors (default: -Werror; empty keeps them warnings).' \
 		'PKG_CONFIG' 'pkg-config executable (default: pkg-config).' \
 		'PREFIX' 'Installation prefix (default: /usr/local).' \
