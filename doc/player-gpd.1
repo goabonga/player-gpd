@@ -11,6 +11,7 @@ player-gpd \- terminal audio and video player
 .RB [ \-\-audio
 .IR OUTPUT ]
 .RB [ \-\-no\-window ]
+.RB [ \-\-no\-remote ]
 .RI [ PATH ]
 .br
 .B player-gpd \-\-help
@@ -190,6 +191,10 @@ Choose what plays the sound: \fBauto\fR (SDL, then ALSA; the default),
 .B \-\-no\-window
 Keep the full screen of a video in the terminal instead of a window on the
 display of the machine.
+.TP
+.B \-\-no\-remote
+Do not follow the buttons of the Bluetooth audio devices (see BLUETOOTH
+BUTTONS) for this run, whatever the configuration says.
 .TP
 .BR \-h ", " \-\-help
 Print the usage and exit.
