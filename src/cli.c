@@ -70,8 +70,9 @@ int player_gpd_cli(int argc, char **argv, player_gpd_options *options,
 	    (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0)) {
 		fputs(usage, out);
 		fputs("\nTerminal player for audio and video, built on "
-		      "ctui.\nPATH is a file to play, or a folder whose "
-		      "media files are queued.\n--graphics MODE draws the "
+		      "ctui.\nPATH is a file or an address (https://...) "
+		      "to play, or a folder whose\nmedia files are "
+		      "queued.\n--graphics MODE draws the "
 		      "pictures as auto (default), symbols, sixel,\n"
 		      "sixel-tmux or kitty; PLAYER_GPD_GRAPHICS sets the "
 		      "default.\nDefaults: F1 or ? shows the "
