@@ -176,6 +176,25 @@ static void test_view(void)
 	player_gpd_video_close(v);
 }
 
+static void test_address(void)
+{
+	static uint8_t rgb[PIXELS];
+	char url[128];
+	int w = 0, h = 0;
+
+	snprintf(url, sizeof(url), "file://%s", avi);
+	atomic_store(&test_time, 0.0);
+	player_gpd_video *v = player_gpd_video_open(url, test_clock, NULL);
+	CHECK(v != NULL);
+	if (!v)
+		return;
+	player_gpd_video_set_area(v, 32, 32);
+	CHECK(wait_red(v, 0, rgb, &w, &h) == 0);
+	player_gpd_video_close(v);
+	CHECK(player_gpd_video_open("nosuchscheme://host/a.avi", test_clock,
+				    NULL) == NULL);
+}
+
 static void test_no_picture(void)
 {
 	CHECK(player_gpd_video_open("/does/not/exist.avi", test_clock, NULL) ==
@@ -204,6 +223,7 @@ int main(void)
 	RUN(test_follows_the_clock);
 	RUN(test_seek);
 	RUN(test_view);
+	RUN(test_address);
 	RUN(test_no_picture);
 
 	remove(avi);
