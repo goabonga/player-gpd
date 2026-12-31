@@ -1,7 +1,7 @@
 .\" -*- coding: utf-8 -*-
 .\" SPDX-License-Identifier: MIT
 .\" Copyright (c) 2026 Chris <goabonga@pm.me>
-.TH PLAYER-GPD 1 "2026-12-30" "player-gpd" "User Commands"
+.TH PLAYER-GPD 1 "2026-12-31" "player-gpd" "User Commands"
 .SH "NAME"
 player-gpd \- terminal audio and video player
 .SH "SYNOPSIS"
@@ -17,6 +17,18 @@ player-gpd \- terminal audio and video player
 .SH "DESCRIPTION"
 Terminal player for audio and video, built on ctui.
 It needs an interactive terminal.
+.PP
+The open key shows a dialog that chooses a file or a folder. A file is
+played; the media files of a folder and of its sub-folders are queued in
+name order and played one after the other. The title, artist and album tags
+of the track, its waveform with the play position, and the elapsed and total
+times are shown; the waveform fills in while the track is read in the
+background. A file that cannot be played is reported and skipped.
+.PP
+In the dialog, \fBUp\fR and \fBDown\fR move, \fBEnter\fR opens a folder or
+chooses a file, \fBSpace\fR chooses the highlighted folder, \fBBackspace\fR
+goes to the parent folder, \fB.\fR shows the hidden entries and \fBEsc\fR
+cancels.
 .SH "KEYS"
 The default keys; the configuration can change them.
 .TP
@@ -28,6 +40,9 @@ Close the keyboard shortcuts.
 .TP
 .BR q ", " Ctrl+Q
 Quit.
+.TP
+.B o
+Open a file or a folder.
 .SH "OPTIONS"
 .TP
 .BR \-h ", " \-\-help
@@ -54,8 +69,8 @@ player-gpd \-\-check\-config
 .EE
 .TP
 \fB[keybindings]\fR
-Binds each action (\fBhelp\fR, \fBquit\fR) to a shortcut or to a list of up
-to four: a printable character (\fBq\fR, \fB?\fR), \fBCtrl+A\fR to
+Binds each action (\fBhelp\fR, \fBquit\fR, \fBopen\fR) to a shortcut or
+to a list of up to four: a printable character (\fBq\fR, \fB?\fR), \fBCtrl+A\fR to
 \fBCtrl+Z\fR, \fBF1\fR to \fBF24\fR, \fBUp\fR, \fBDown\fR, \fBLeft\fR,
 \fBRight\fR, \fBHome\fR, \fBEnd\fR, \fBPageUp\fR, \fBPageDown\fR,
 \fBEnter\fR, \fBTab\fR, \fBSpace\fR, \fBBackspace\fR or \fBDelete\fR.
