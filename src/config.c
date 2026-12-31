@@ -53,6 +53,60 @@ static const action_spec actions[PLAYER_GPD_ACT_COUNT] = {
     [PLAYER_GPD_ACT_FULLSCREEN] = {"fullscreen", {"f"}},
 };
 
+/* A button of a Bluetooth audio device and the action it asks by default.
+ * Play and pause are the same switch: a headset sends one or the other
+ * from what it believes is being played. */
+static const struct {
+	const char *name;
+	player_gpd_action action;
+} buttons[PLAYER_GPD_BUTTON_COUNT] = {
+    [PLAYER_GPD_BUTTON_PLAY] = {"play", PLAYER_GPD_ACT_PAUSE},
+    [PLAYER_GPD_BUTTON_PAUSE] = {"pause", PLAYER_GPD_ACT_PAUSE},
+    [PLAYER_GPD_BUTTON_STOP] = {"stop", PLAYER_GPD_ACT_PAUSE},
+    [PLAYER_GPD_BUTTON_NEXT] = {"next", PLAYER_GPD_ACT_NEXT},
+    [PLAYER_GPD_BUTTON_PREVIOUS] = {"previous", PLAYER_GPD_ACT_PREVIOUS},
+    [PLAYER_GPD_BUTTON_REWIND] = {"rewind", PLAYER_GPD_ACT_SEEK_BACK_LONG},
+    [PLAYER_GPD_BUTTON_FORWARD] = {"forward", PLAYER_GPD_ACT_SEEK_FORWARD_LONG},
+    [PLAYER_GPD_BUTTON_VOLUME_UP] = {"volume_up", PLAYER_GPD_ACT_VOLUME_UP},
+    [PLAYER_GPD_BUTTON_VOLUME_DOWN] = {"volume_down",
+				       PLAYER_GPD_ACT_VOLUME_DOWN},
+    [PLAYER_GPD_BUTTON_MUTE] = {"mute", PLAYER_GPD_ACT_MUTE},
+};
+
+/* What a button may ask: the playback, which needs no screen. */
+static bool button_action(player_gpd_action action)
+{
+	switch (action) {
+	case PLAYER_GPD_ACT_PAUSE:
+	case PLAYER_GPD_ACT_SEEK_BACK:
+	case PLAYER_GPD_ACT_SEEK_FORWARD:
+	case PLAYER_GPD_ACT_RESTART:
+	case PLAYER_GPD_ACT_SEEK_BACK_LONG:
+	case PLAYER_GPD_ACT_SEEK_FORWARD_LONG:
+	case PLAYER_GPD_ACT_NEXT:
+	case PLAYER_GPD_ACT_PREVIOUS:
+	case PLAYER_GPD_ACT_VOLUME_UP:
+	case PLAYER_GPD_ACT_VOLUME_DOWN:
+	case PLAYER_GPD_ACT_MUTE:
+		return true;
+	default:
+		return false;
+	}
+}
+
+const char *player_gpd_config_button_name(player_gpd_button button)
+{
+	return button < PLAYER_GPD_BUTTON_COUNT ? buttons[button].name : "";
+}
+
+player_gpd_button player_gpd_config_button(const char *name)
+{
+	for (int i = 0; i < PLAYER_GPD_BUTTON_COUNT; i++)
+		if (!strcmp(name, buttons[i].name))
+			return (player_gpd_button)i;
+	return PLAYER_GPD_BUTTON_COUNT;
+}
+
 static int normalize(int key)
 {
 	if (key == 127)
@@ -133,6 +187,9 @@ void player_gpd_config_default(player_gpd_config *c)
 	memset(c, 0, sizeof(*c));
 	c->palette = ctui_palette_default();
 	c->foreground = c->background = -1;
+	c->remote.enabled = true;
+	for (size_t i = 0; i < PLAYER_GPD_BUTTON_COUNT; i++)
+		c->remote.buttons[i] = buttons[i].action;
 	for (size_t i = 0; i < PLAYER_GPD_ACT_COUNT; i++)
 		for (size_t j = 0;
 		     j < PLAYER_GPD_BINDING_KEYS && actions[i].defaults[j]; j++)
@@ -352,6 +409,44 @@ static bool theme(player_gpd_config *c, struct json_object *table, char *error,
 	return true;
 }
 
+static bool remote(player_gpd_config *c, struct json_object *table, char *error,
+		   size_t cap)
+{
+	if (!table)
+		return true;
+	if (!json_object_is_type(table, json_type_object))
+		return failure(error, cap, "remote", "expected a table");
+	json_object_object_foreach(table, key, value)
+	{
+		player_gpd_button button = player_gpd_config_button(key);
+		const char *name;
+		int action = PLAYER_GPD_ACT_COUNT;
+
+		if (!strcmp(key, "enabled")) {
+			if (!value ||
+			    !json_object_is_type(value, json_type_boolean))
+				return failure(error, cap, key,
+					       "expected true or false");
+			c->remote.enabled = json_object_get_boolean(value);
+			continue;
+		}
+		if (button == PLAYER_GPD_BUTTON_COUNT)
+			return failure(error, cap, key, "unknown button");
+		if (!valid_string(value))
+			return failure(error, cap, key,
+				       "expected an action name or \"\"");
+		name = json_object_get_string(value);
+		for (int j = 0; name[0] && j < PLAYER_GPD_ACT_COUNT; j++)
+			if (!strcmp(name, actions[j].name))
+				action = j;
+		if (name[0] && !button_action((player_gpd_action)action))
+			return failure(error, cap, key,
+				       "expected a playback action or \"\"");
+		c->remote.buttons[button] = (player_gpd_action)action;
+	}
+	return true;
+}
+
 static bool config_path(player_gpd_config *c, char *error, size_t cap)
 {
 	const char *xdg = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
@@ -439,7 +534,7 @@ bool player_gpd_config_load(player_gpd_config *c, char *error, size_t cap)
 	{
 		(void)value;
 		if (strcmp(key, "keybindings") != 0 &&
-		    strcmp(key, "theme") != 0) {
+		    strcmp(key, "theme") != 0 && strcmp(key, "remote") != 0) {
 			ok = failure(detail, sizeof(detail), key,
 				     "unknown configuration table");
 			break;
@@ -451,6 +546,9 @@ bool player_gpd_config_load(player_gpd_config *c, char *error, size_t cap)
 	if (ok)
 		ok = theme(&candidate, field(root, "theme"), detail,
 			   sizeof(detail));
+	if (ok)
+		ok = remote(&candidate, field(root, "remote"), detail,
+			    sizeof(detail));
 	if (ok)
 		ok = validate_bindings(&candidate, detail, sizeof(detail));
 	json_object_put(root);
@@ -503,4 +601,14 @@ void player_gpd_config_dump(FILE *out)
 	for (size_t i = 0; i < sizeof(colors) / sizeof(colors[0]); i++)
 		fprintf(out, "%s = %d\n", colors[i].name,
 			*(const int *)((const char *)&c + colors[i].offset));
+	fputs("\n# The playback buttons of the Bluetooth audio devices that "
+	      "bluetooth-gpd\n# connects: the action of each one, or \"\" for "
+	      "none\n[remote]\n",
+	      out);
+	fprintf(out, "enabled = %s\n", c.remote.enabled ? "true" : "false");
+	for (size_t i = 0; i < PLAYER_GPD_BUTTON_COUNT; i++)
+		fprintf(out, "%s = \"%s\"\n", buttons[i].name,
+			c.remote.buttons[i] < PLAYER_GPD_ACT_COUNT
+			    ? actions[c.remote.buttons[i]].name
+			    : "");
 }
