@@ -24,6 +24,17 @@ player-gpd --dump-config
 player-gpd --check-config
 ```
 
+Press `o` to choose a file or a folder. A file is played; the media files
+of a folder and of its sub-folders are queued in name order and played one
+after the other. The interface shows the title, artist and album tags of the
+track, its waveform with the play position, and the elapsed and total times.
+The waveform fills in while the track is read in the background. A file
+that cannot be played is reported and skipped.
+
+In the dialog, `Up` and `Down` move, `Enter` opens a folder or chooses a
+file, `Space` chooses the highlighted folder, `Backspace` goes to the parent
+folder, `.` shows the hidden entries and `Esc` cancels.
+
 ## Keys
 
 | Default keys | Action |
@@ -31,6 +42,7 @@ player-gpd --check-config
 | `F1`, `?` | show the keyboard shortcuts |
 | `Esc` | close the keyboard shortcuts |
 | `q`, `Ctrl+Q` | quit |
+| `o` | open a file or a folder |
 
 The keys can be changed in the [configuration](#configuration).
 
@@ -46,7 +58,7 @@ player-gpd --dump-config > ~/.config/player-gpd/config.toml   # start from the d
 player-gpd --check-config                                 # validate the file
 ```
 
-`[keybindings]` binds each action (`help`, `quit`) to a shortcut or to a list
+`[keybindings]` binds each action (`help`, `quit`, `open`) to a shortcut or to a list
 of up to four: a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1`
 to `F24`, `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`,
 `Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an

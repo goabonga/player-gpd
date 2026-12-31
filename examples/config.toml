@@ -2,6 +2,7 @@
 [keybindings]
 help = ["F1", "?"]
 quit = ["q", "Ctrl+Q"]
+open = ["o"]
 
 # xterm-256 indexes (-1 = terminal default), names or #RRGGBB strings
 [theme]
