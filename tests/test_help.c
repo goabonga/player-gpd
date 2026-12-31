@@ -166,6 +166,20 @@ static void test_playback_shortcuts(void)
 	CHECK(strcmp(keys_of(&help, "Playback",
 			     "Previous track, or restart the track"),
 		     "b") == 0);
+	CHECK(strcmp(keys_of(&help, "Playlist", "Show or hide the playlist"),
+		     "l") == 0);
+	CHECK(
+	    strcmp(keys_of(&help, "Playlist", "Previous track of the playlist"),
+		   "k") == 0);
+	CHECK(strcmp(keys_of(&help, "Playlist", "Next track of the playlist"),
+		     "j") == 0);
+	CHECK(
+	    strcmp(keys_of(&help, "Playlist", "Previous page of the playlist"),
+		   "PageUp") == 0);
+	CHECK(strcmp(keys_of(&help, "Playlist", "Next page of the playlist"),
+		     "PageDown") == 0);
+	CHECK(strcmp(keys_of(&help, "Playlist", "Play the chosen track"),
+		     "Enter") == 0);
 }
 
 static void test_closed_dialog_ignores_events(void)

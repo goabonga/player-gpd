@@ -447,5 +447,65 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.wait_exit(pid, master), 0)
 
 
+    def test_a_folder_shows_its_playlist_and_l_hides_it(self):
+        pid, master = self.album()
+        data = self.state(master, b"playing")
+        self.assertIn(b"Playlist", data)
+        self.assertIn(b"> 1-first.wav", data)
+        self.assertIn(b"  3-third.wav", data)
+        os.write(master, b"l")
+        self.still_running(pid, master)
+        self.assertNotIn(b"Playlist", self.state(master, b"playing"))
+        os.write(master, b"l")
+        self.shows(master, rb"Playlist")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_file_hides_the_playlist(self):
+        pid, master = self.spawn(args=[self.tone("tone.wav", seconds=30)])
+        self.assertNotIn(b"Playlist", self.state(master, b"playing"))
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_chosen_track_is_played_on_enter(self):
+        pid, master = self.album()
+        os.write(master, b"j\n")
+        self.shows(master, rb"> 2-second\.wav")
+        os.write(master, b"k\n")
+        self.shows(master, rb"> 1-first\.wav")
+        os.write(master, b"\x1b[6~\n")
+        self.shows(master, rb"> 3-third\.wav")
+        os.write(master, b"\x1b[5~\n")
+        self.shows(master, rb"> 1-first\.wav")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_enter_plays_nothing_while_the_playlist_is_hidden(self):
+        pid, master = self.album()
+        os.write(master, b"jl\n")
+        self.still_running(pid, master)
+        os.write(master, b"l")
+        self.shows(master, rb"> 1-first\.wav")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_a_click_on_a_track_plays_it(self):
+        pid, master = self.album()
+        self.restore(master)
+        # the third row of the panel, which starts at column 41
+        os.write(master, b"\x1b[<0;60;5M\x1b[<0;60;5m")
+        self.shows(master, rb"> 3-third\.wav")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_the_wheel_moves_the_choice_of_the_playlist(self):
+        pid, master = self.album()
+        self.restore(master)
+        os.write(master, b"\x1b[<65;60;5M\x1b[<65;60;5M\x1b[<64;60;5M\n")
+        self.shows(master, rb"> 2-second\.wav")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
