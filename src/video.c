@@ -2,6 +2,7 @@
 /* Copyright (c) 2026 Chris <goabonga@pm.me> */
 
 #include "video.h"
+#include "source.h"
 
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -337,7 +338,7 @@ static bool open_stream(player_gpd_video *v, const char *path)
 {
 	const AVCodec *codec = NULL;
 
-	if (avformat_open_input(&v->format, path, NULL, NULL) < 0 ||
+	if (player_gpd_source_open(&v->format, path) < 0 ||
 	    avformat_find_stream_info(v->format, NULL) < 0)
 		return false;
 	v->stream = av_find_best_stream(v->format, AVMEDIA_TYPE_VIDEO, -1, -1,

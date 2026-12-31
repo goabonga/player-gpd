@@ -123,17 +123,17 @@ $(BUILD)/test_playlist: tests/test_playlist.c src/playlist.c $(HEADERS) $(TEST_H
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
 		$(LDFLAGS) -o $@ tests/test_playlist.c src/playlist.c $(LDLIBS)
 
-$(BUILD)/test_render: tests/test_render.c src/render.c src/picture.c src/video.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
+$(BUILD)/test_render: tests/test_render.c src/render.c src/picture.c src/video.c src/source.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
-		$(LDFLAGS) -o $@ tests/test_render.c src/render.c src/picture.c src/video.c $(LDLIBS)
+		$(LDFLAGS) -o $@ tests/test_render.c src/render.c src/picture.c src/video.c src/source.c $(LDLIBS)
 
 $(BUILD)/test_source: tests/test_source.c src/source.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
 		$(LDFLAGS) -o $@ tests/test_source.c src/source.c $(LDLIBS)
 
-$(BUILD)/test_video: tests/test_video.c src/video.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
+$(BUILD)/test_video: tests/test_video.c src/video.c src/source.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
-		$(LDFLAGS) -o $@ tests/test_video.c src/video.c $(LDLIBS)
+		$(LDFLAGS) -o $@ tests/test_video.c src/video.c src/source.c $(LDLIBS)
 
 format: ## Format the sources with clang-format.
 	clang-format -i $(SOURCES)
