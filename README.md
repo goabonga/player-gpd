@@ -49,10 +49,16 @@ folder, `.` shows the hidden entries and `Esc` cancels.
 | `Home` | restart the track |
 | `Shift+Left`, `Shift+Right` | seek 10 seconds back, forward |
 | `n`, `b` | next track, previous track (`b` restarts a track played for more than 3 seconds) |
+| `l` | show or hide the playlist |
+| `k`, `j`, `PageUp`, `PageDown` | choose a track of the playlist |
+| `Enter` | play the chosen track |
 
 The keys can be changed in the [configuration](#configuration).
 
-A click on the waveform seeks to the point under the pointer.
+Opening a folder shows its playlist, where the track being played is marked.
+A click on the waveform seeks to the point under the pointer, a click on a
+track of the playlist plays it, and the wheel over the playlist moves the
+choice.
 
 ## Configuration
 
@@ -72,7 +78,7 @@ a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`,
 `PageUp`, `PageDown`, `Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an action, except
 `quit`; a key cannot be bound to two actions.
 
-The actions are `help`, `quit`, `open`, `pause`, `seek_back`, `seek_forward`, `restart`, `seek_back_long`, `seek_forward_long`, `next`, `previous`.
+The actions are `help`, `quit`, `open`, `pause`, `seek_back`, `seek_forward`, `restart`, `seek_back_long`, `seek_forward_long`, `next`, `previous`, `playlist`, `track_up`, `track_down`, `page_up`, `page_down`, `play_selected`.
 
 `[theme]` sets the colours (`foreground`, `background`, `bar`, `dark`, `soft`,
 `inactive`, `text`, `green`, `red`, `yellow`, `info`, `green_bright`,

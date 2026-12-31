@@ -11,6 +11,12 @@ seek_back_long = ["Shift+Left"]
 seek_forward_long = ["Shift+Right"]
 next = ["n"]
 previous = ["b"]
+playlist = ["l"]
+track_up = ["k"]
+track_down = ["j"]
+page_up = ["PageUp"]
+page_down = ["PageDown"]
+play_selected = ["Enter"]
 
 # xterm-256 indexes (-1 = terminal default), names or #RRGGBB strings
 [theme]
