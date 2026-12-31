@@ -4,6 +4,9 @@ help = ["F1", "?"]
 quit = ["q", "Ctrl+Q"]
 open = ["o"]
 pause = ["Space"]
+seek_back = ["Left"]
+seek_forward = ["Right"]
+restart = ["Home"]
 
 # xterm-256 indexes (-1 = terminal default), names or #RRGGBB strings
 [theme]

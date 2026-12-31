@@ -45,8 +45,12 @@ folder, `.` shows the hidden entries and `Esc` cancels.
 | `q`, `Ctrl+Q` | quit |
 | `o` | open a file or a folder |
 | `Space` | pause or resume; play again a track that ended |
+| `Left`, `Right` | seek 1 second back, forward |
+| `Home` | restart the track |
 
 The keys can be changed in the [configuration](#configuration).
+
+A click on the waveform seeks to the point under the pointer.
 
 ## Configuration
 
@@ -66,7 +70,7 @@ a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`,
 `Space`, `Backspace` or `Delete`. An empty list disables an action, except
 `quit`; a key cannot be bound to two actions.
 
-The actions are `help`, `quit`, `open`, `pause`.
+The actions are `help`, `quit`, `open`, `pause`, `seek_back`, `seek_forward`, `restart`.
 
 `[theme]` sets the colours (`foreground`, `background`, `bar`, `dark`, `soft`,
 `inactive`, `text`, `green`, `red`, `yellow`, `info`, `green_bright`,
