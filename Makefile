@@ -69,7 +69,7 @@ $(BUILD):
 TESTS := $(BUILD)/test_audio $(BUILD)/test_cli $(BUILD)/test_config \
 	$(BUILD)/test_decoder $(BUILD)/test_envelope $(BUILD)/test_help \
 	$(BUILD)/test_open $(BUILD)/test_picture $(BUILD)/test_playlist \
-	$(BUILD)/test_render $(BUILD)/test_video
+	$(BUILD)/test_render $(BUILD)/test_source $(BUILD)/test_video
 
 test: $(TESTS) $(BUILD)/player-gpd ## Run the unit, interface and install tests.
 	$(BUILD)/test_audio
@@ -82,6 +82,7 @@ test: $(TESTS) $(BUILD)/player-gpd ## Run the unit, interface and install tests.
 	$(BUILD)/test_picture
 	$(BUILD)/test_playlist
 	$(BUILD)/test_render
+	$(BUILD)/test_source
 	$(BUILD)/test_video
 	$(PYTHON) tests/test_ui.py $(BUILD)/player-gpd
 	sh tests/test-install.sh
@@ -125,6 +126,10 @@ $(BUILD)/test_playlist: tests/test_playlist.c src/playlist.c $(HEADERS) $(TEST_H
 $(BUILD)/test_render: tests/test_render.c src/render.c src/picture.c src/video.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
 		$(LDFLAGS) -o $@ tests/test_render.c src/render.c src/picture.c src/video.c $(LDLIBS)
+
+$(BUILD)/test_source: tests/test_source.c src/source.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
+		$(LDFLAGS) -o $@ tests/test_source.c src/source.c $(LDLIBS)
 
 $(BUILD)/test_video: tests/test_video.c src/video.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
