@@ -60,10 +60,11 @@ $(BUILD):
 # Unit tests, built with the address and undefined behaviour sanitizers.
 # Non-PIE keeps the executable outside the ASan shadow range on hardened kernels.
 # Disable them with `make test SANITIZE=` where the platform rejects them.
-TESTS := $(BUILD)/test_cli $(BUILD)/test_config $(BUILD)/test_decoder \
-	$(BUILD)/test_envelope $(BUILD)/test_help
+TESTS := $(BUILD)/test_audio $(BUILD)/test_cli $(BUILD)/test_config \
+	$(BUILD)/test_decoder $(BUILD)/test_envelope $(BUILD)/test_help
 
 test: $(TESTS) $(BUILD)/player-gpd ## Run the unit, interface and install tests.
+	$(BUILD)/test_audio
 	$(BUILD)/test_cli
 	$(BUILD)/test_config
 	$(BUILD)/test_decoder
@@ -71,6 +72,10 @@ test: $(TESTS) $(BUILD)/player-gpd ## Run the unit, interface and install tests.
 	$(BUILD)/test_help
 	$(PYTHON) tests/test_ui.py $(BUILD)/player-gpd
 	sh tests/test-install.sh
+
+$(BUILD)/test_audio: tests/test_audio.c src/audio.c src/decoder.c $(HEADERS) $(TEST_HEADERS) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
+		$(LDFLAGS) -o $@ tests/test_audio.c src/audio.c src/decoder.c $(LDLIBS)
 
 $(BUILD)/test_cli: tests/test_cli.c src/cli.c $(TEST_DEPS) $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
