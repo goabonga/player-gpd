@@ -35,8 +35,10 @@
 #define TICK_MS 100 /* how long a key is waited for */
 #define KEYS_PER_TURN 64
 #define MESSAGE_SECONDS 5
-#define SEEK_STEP 1.0	  /* seconds of a seek key */
-#define SEEK_LONG 10.0	  /* seconds of a long seek key */
+#define SEEK_STEP 1.0  /* seconds of a seek key */
+#define SEEK_LONG 10.0 /* seconds of a long seek key */
+#define VOLUME_START 0.8f
+#define VOLUME_STEP 0.05f
 #define RESTART_AFTER 3.0 /* seconds played before previous restarts */
 #define MIN_LINES 12
 #define MIN_COLS 40
@@ -64,6 +66,7 @@ typedef struct player {
 	ctui_list_item *items; /* one per track, its text owned by labels */
 	char **labels;
 	size_t item_count;
+	float volume; /* the gain of the player itself, 0 to 1 */
 } player;
 
 static volatile sig_atomic_t stop_requested;
@@ -205,6 +208,7 @@ static bool play_current(player *p)
 		rebuild_list(p);
 		return false;
 	}
+	player_gpd_audio_set_volume(p->audio, p->volume);
 	p->envelope = player_gpd_envelope_start(path, BUCKETS);
 	player_gpd_audio_set_paused(p->audio, false);
 	rebuild_list(p);
@@ -251,6 +255,17 @@ static bool open_path(player *p, const char *path)
 	}
 	p->pane = S_ISDIR(st.st_mode);
 	return play_from_current(p);
+}
+
+static void change_volume(player *p, float delta)
+{
+	p->volume += delta;
+	if (p->volume < 0.0f)
+		p->volume = 0.0f;
+	if (p->volume > 1.0f)
+		p->volume = 1.0f;
+	if (p->audio)
+		player_gpd_audio_set_volume(p->audio, p->volume);
 }
 
 static void next_track(player *p)
@@ -441,6 +456,16 @@ static void draw_idle(const player *p, int y, int x, int width)
 	ctui_put(y + 4, x, width, line, ctui_attr(CTUI_PAIR_MUTED, false));
 }
 
+/* The settings of the playback, under the progress line. */
+static void draw_levels(const player *p, int y, int x, int width)
+{
+	char line[128];
+
+	snprintf(line, sizeof(line), "volume %d%%",
+		 (int)(p->volume * 100.0f + 0.5f));
+	ctui_put(y, x, width, line, ctui_attr(CTUI_PAIR_BODY, false));
+}
+
 static void draw_main(player *p)
 {
 	layout l = make_layout();
@@ -471,6 +496,7 @@ static void draw_main(player *p)
 	double position = player_gpd_audio_position(p->audio);
 	draw_waveform(p, &l, x, w, position, info->duration);
 	draw_progress(l.progress_y, x, w, position, info->duration);
+	draw_levels(p, l.progress_y + 1, x, w);
 }
 
 static void draw_pane(player *p)
@@ -674,6 +700,12 @@ static bool handle(player *p, int key)
 		if (p->pane && p->item_count)
 			play_index(p, p->list.selected);
 		break;
+	case PLAYER_GPD_ACT_VOLUME_UP:
+		change_volume(p, VOLUME_STEP);
+		break;
+	case PLAYER_GPD_ACT_VOLUME_DOWN:
+		change_volume(p, -VOLUME_STEP);
+		break;
 	default:
 		break;
 	}
@@ -747,6 +779,7 @@ int player_gpd_run(const player_gpd_options *options)
 		player_gpd_playlist_init(&state.playlist);
 		player_gpd_open_init(&state.open);
 		ctui_list_init(&state.list, NULL, 0, false);
+		state.volume = VOLUME_START;
 		if (options->path)
 			open_path(&state, options->path);
 		status = loop(&state);

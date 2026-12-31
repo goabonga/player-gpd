@@ -23,6 +23,8 @@ static const help_line playback_lines[] = {
     {PLAYER_GPD_ACT_SEEK_FORWARD_LONG, "Seek 10 seconds forward"},
     {PLAYER_GPD_ACT_NEXT, "Next track"},
     {PLAYER_GPD_ACT_PREVIOUS, "Previous track, or restart the track"},
+    {PLAYER_GPD_ACT_VOLUME_UP, "Volume up"},
+    {PLAYER_GPD_ACT_VOLUME_DOWN, "Volume down"},
 };
 
 static const help_line playlist_lines[] = {

@@ -38,6 +38,8 @@ static const action_spec actions[PLAYER_GPD_ACT_COUNT] = {
     [PLAYER_GPD_ACT_PAGE_UP] = {"page_up", {"PageUp"}},
     [PLAYER_GPD_ACT_PAGE_DOWN] = {"page_down", {"PageDown"}},
     [PLAYER_GPD_ACT_PLAY_SELECTED] = {"play_selected", {"Enter"}},
+    [PLAYER_GPD_ACT_VOLUME_UP] = {"volume_up", {"Up"}},
+    [PLAYER_GPD_ACT_VOLUME_DOWN] = {"volume_down", {"Down"}},
 };
 
 static int normalize(int key)
