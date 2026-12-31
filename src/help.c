@@ -54,12 +54,16 @@ static ctui_help_entry general[3];
 static ctui_help_entry playback[COUNT(playback_lines)];
 static ctui_help_entry playlist[COUNT(playlist_lines)];
 static ctui_help_entry view[COUNT(view_lines)];
-static const ctui_help_group groups[] = {
+static ctui_help_entry buttons[PLAYER_GPD_BUTTON_COUNT];
+/* The last group is the one of the buttons, filled when the dialog opens. */
+static ctui_help_group groups[] = {
     {"General", general, COUNT(general)},
     {"Playback", playback, COUNT(playback)},
     {"Playlist", playlist, COUNT(playlist)},
     {"View", view, COUNT(view)},
+    {NULL, buttons, 0},
 };
+static player_gpd_help_remote remote;
 
 /* The bound configuration, or the defaults. */
 static const player_gpd_config *config(void)
@@ -74,6 +78,35 @@ static const player_gpd_config *config(void)
 void player_gpd_help_bind(const player_gpd_config *c)
 {
 	bound = c;
+}
+
+void player_gpd_help_set_remote(player_gpd_help_remote state)
+{
+	remote = state;
+}
+
+/* The buttons that have an action, each with what its action does; the
+ * title of the group says whether a press is followed. */
+static void fill_buttons(const player_gpd_config *c)
+{
+	static const char *const titles[] = {
+	    [PLAYER_GPD_HELP_REMOTE_OFF] = "Bluetooth buttons (off)",
+	    [PLAYER_GPD_HELP_REMOTE_WAITING] = "Bluetooth buttons (no daemon)",
+	    [PLAYER_GPD_HELP_REMOTE_FOLLOWED] = "Bluetooth buttons (followed)",
+	};
+	ctui_help_group *group = &groups[COUNT(groups) - 1];
+
+	group->title = titles[remote];
+	group->count = 0;
+	if (remote == PLAYER_GPD_HELP_REMOTE_OFF)
+		return;
+	for (int b = 0; b < PLAYER_GPD_BUTTON_COUNT; b++)
+		for (size_t i = 0; i < COUNT(playback_lines); i++)
+			if (playback_lines[i].action == c->remote.buttons[b])
+				buttons[group->count++] = (ctui_help_entry){
+				    player_gpd_config_button_name(
+					(player_gpd_button)b),
+				    playback_lines[i].text};
 }
 
 static void fill(ctui_help_entry *entries, const help_line *lines, size_t count,
@@ -96,6 +129,7 @@ void player_gpd_help_open(player_gpd_help *help)
 	fill(playback, playback_lines, COUNT(playback_lines), c);
 	fill(playlist, playlist_lines, COUNT(playlist_lines), c);
 	fill(view, view_lines, COUNT(view_lines), c);
+	fill_buttons(c);
 	ctui_helpview_init(&help->view, groups, COUNT(groups));
 	help->view.title = "Keyboard shortcuts";
 	help->open = true;

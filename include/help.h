@@ -20,6 +20,16 @@ typedef struct player_gpd_help {
  * must outlive the dialog. */
 void player_gpd_help_bind(const player_gpd_config *config);
 
+/* What the dialog tells of the buttons of the Bluetooth audio devices. */
+typedef enum player_gpd_help_remote {
+	PLAYER_GPD_HELP_REMOTE_OFF,	 /* not followed */
+	PLAYER_GPD_HELP_REMOTE_WAITING,	 /* no daemon to tell about them */
+	PLAYER_GPD_HELP_REMOTE_FOLLOWED, /* a press does its action */
+} player_gpd_help_remote;
+
+/* Says it from now on; the dialog lists the buttons unless they are off. */
+void player_gpd_help_set_remote(player_gpd_help_remote state);
+
 /* Opens the dialog, scrolled to the top. */
 void player_gpd_help_open(player_gpd_help *help);
 

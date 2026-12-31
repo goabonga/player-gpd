@@ -9,6 +9,7 @@
 #include "picture.h"
 #include "player-gpd.h"
 #include "playlist.h"
+#include "remote.h"
 #include "render.h"
 #include "source.h"
 #include "video.h"
@@ -94,8 +95,10 @@ typedef struct player {
 	int view_x, view_y; /* centre of the part of the picture shown */
 	bool fullscreen;    /* the picture alone, when there is one */
 	bool window_wanted; /* kept open from a video to the next */
-	bool window_allowed; /* the command line did not refuse it */
-	bool window_failed;  /* no display: the terminal does it */
+	bool window_allowed;	  /* the command line did not refuse it */
+	bool window_failed;	  /* no display: the terminal does it */
+	player_gpd_remote remote; /* the buttons of the Bluetooth devices */
+	bool remote_there; /* the daemon that tells about them is there */
 } player;
 
 static volatile sig_atomic_t stop_requested;
@@ -969,11 +972,21 @@ static void mouse(player *p)
 	}
 }
 
+/* What the shortcuts dialog tells of the buttons of the Bluetooth devices. */
+static player_gpd_help_remote remote_state(const player *p)
+{
+	if (!p->remote.path[0])
+		return PLAYER_GPD_HELP_REMOTE_OFF;
+	return p->remote_there ? PLAYER_GPD_HELP_REMOTE_FOLLOWED
+			       : PLAYER_GPD_HELP_REMOTE_WAITING;
+}
+
 /* Does what an action asks; false once the user asked to quit. */
 static bool act(player *p, player_gpd_action action)
 {
 	switch (action) {
 	case PLAYER_GPD_ACT_HELP:
+		player_gpd_help_set_remote(remote_state(p));
 		player_gpd_help_open(&p->help);
 		break;
 	case PLAYER_GPD_ACT_QUIT:
@@ -1069,6 +1082,33 @@ static bool act(player *p, player_gpd_action action)
 	return true;
 }
 
+/* The buttons of the Bluetooth audio devices ask for the action the
+ * configuration gives them, dialog open or not: they are not keys. The
+ * daemon that tells about them coming or going is said once. */
+static void follow_buttons(player *p)
+{
+	player_gpd_button button;
+	bool there;
+
+	player_gpd_remote_poll(&p->remote);
+	there = player_gpd_remote_connected(&p->remote);
+	if (there != p->remote_there) {
+		p->remote_there = there;
+		/* not over the report of a problem */
+		if (!p->message[0] || !p->message_error)
+			say(p, false, "%s",
+			    there ? "Bluetooth buttons: followed"
+				  : "Bluetooth buttons: bluetooth-daemon is "
+				    "gone");
+	}
+	while (player_gpd_remote_take(&p->remote, &button)) {
+		player_gpd_action action = p->config->remote.buttons[button];
+
+		if (action != PLAYER_GPD_ACT_COUNT)
+			act(p, action);
+	}
+}
+
 /* Applies a key; false once the user asked to quit. */
 static bool handle(player *p, int key)
 {
@@ -1100,6 +1140,7 @@ static int loop(player *p)
 {
 	while (!stop_requested) {
 		tick(p);
+		follow_buttons(p);
 		draw(p);
 		wtimeout(p->input, TICK_MS);
 		int key = wgetch(p->input);
@@ -1197,9 +1238,14 @@ int player_gpd_run(const player_gpd_options *options)
 		player_gpd_open_init(&state.open);
 		ctui_list_init(&state.list, NULL, 0, false);
 		state.volume = VOLUME_START;
+		player_gpd_remote_init(&state.remote);
+		if (config.remote.enabled &&
+		    player_gpd_remote_default_path(error, sizeof(error)))
+			player_gpd_remote_start(&state.remote, error);
 		if (options->path)
 			open_path(&state, options->path);
 		status = loop(&state);
+		player_gpd_remote_stop(&state.remote);
 		close_window(&state);
 		stop_track(&state);
 		free_items(&state);
