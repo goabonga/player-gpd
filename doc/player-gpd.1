@@ -27,6 +27,12 @@ of the track, its waveform with the play position, and the elapsed and total
 times are shown; the waveform fills in while the track is read in the
 background. A file that cannot be played is reported and skipped.
 .PP
+The picture of a video file is shown in the terminal, in step with the
+sound, above a waveform that starts sixteen times closer, around the play
+position; the seek keys then keep their one second step whatever the zoom.
+A video plays without sound, and says so, when no audio output can be
+opened; a track without picture is then reported and skipped.
+.PP
 In the dialog, \fBUp\fR and \fBDown\fR move, \fBEnter\fR opens a folder or
 chooses a file, \fBSpace\fR chooses the highlighted folder, \fBBackspace\fR
 goes to the parent folder, \fB.\fR shows the hidden entries and \fBEsc\fR
@@ -50,7 +56,8 @@ Open a file or a folder.
 Pause or resume; play again a track that ended.
 .TP
 .BR Left ", " Right
-Seek 1 second back, forward; each zoom level halves the step (15 ms at 64x).
+Seek 1 second back, forward; each zoom level halves the step of a
+track without picture (15 ms at 64x).
 .TP
 .B Home
 Restart the track.
